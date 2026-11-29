@@ -100,8 +100,18 @@ export function UpstreamsPage() {
       if (data.meta.live) setUpstreams((await defaultWorkspaceClient.getWorkspace()).upstreams);
       setFeedback(result.message);
     } catch (caught) {
-      setFeedback(caught instanceof Error ? caught.message : "连通测试失败");
+      const message = caught instanceof Error ? caught.message : "连通测试失败";
+      setFeedback(message);
       setFeedbackIsError(true);
+      const attemptedAt = new Date().toISOString();
+      setUpstreams((current) => current.map(item => item.id === id ? { ...item, status: "连接失败", lastCheck: { status: "failed", attemptedAt, errorCode: "request_failed" } } : item));
+      if (data.meta.live) {
+        try {
+          const refreshed = await defaultWorkspaceClient.getWorkspace();
+          if (refreshed.upstreams.find(item => item.id === id)?.lastCheck?.status === "failed") setUpstreams(refreshed.upstreams);
+          else setFeedback(`${message}；运行时未保存最新失败状态，列表已按本次失败标记。`);
+        } catch { setFeedback(`${message}；列表状态刷新失败，当前状态可能是旧数据。`); }
+      }
     } finally {
       setTestingId(null);
     }
@@ -165,7 +175,7 @@ export function UpstreamsPage() {
           return <tr key={upstream.id}>
             <td><strong>{upstream.name}</strong><code className="cell-subtext url-cell">{upstream.baseUrl}</code></td>
             <td><span className="cell-subtext">{upstream.credentialLabel}</span></td>
-            <td>{upstream.models.length} 个{data.meta.live ? "已发现" : "预览"}模型</td>
+            <td>{upstream.models.length} 个{data.meta.live ? "已发现" : "预览"}模型{upstream.lastCheck?.status === "failed" && upstream.lastCheckedAt && <span className="cell-subtext">模型为上次成功发现，当前检查失败</span>}</td>
             <td><span className={`status-badge ${statusTone}`}>{upstream.status}</span></td>
             <td><div className="table-actions"><Button variant={data.meta.live ? "accent" : "secondary"} size="small" aria-label={`测试 ${upstream.name}`} disabled={testingId === upstream.id} onClick={() => void testConnection(upstream.id)}>{testingId === upstream.id ? "测试中…" : data.meta.live ? "测试" : "模拟测试"}</Button><Button variant="secondary" size="small" aria-label={`编辑 ${upstream.name}`} onClick={() => { setFeedback(""); setFeedbackIsError(false); setEditTarget(upstream); }}>编辑</Button>{data.meta.live && defaultWorkspaceClient.deleteUpstream && <Button variant="danger" size="small" onClick={() => setDeleteTarget(upstream)}>删除</Button>}</div></td>
           </tr>;

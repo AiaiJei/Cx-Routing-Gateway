@@ -4,8 +4,14 @@ function upstreamTestFailure(status, body) {
   }
   if (body?.error === "destination_untrusted") return new Error("上游地址解析失败或包含未经允许的网络地址（HTTP 502）。请检查域名解析和内网信任设置。");
   if (body?.error === "timeout") return new Error("上游连通测试超时（HTTP 502）。");
-  if (body?.error === "unavailable") return new Error(`上游模型列表接口暂不可用（HTTP ${status}）。请检查服务地址和凭证。`);
-  return new Error(`上游连通测试失败（HTTP ${status}）。`);
+  if (body?.error === "upstream_http_error" && Number.isInteger(body.upstreamStatus)) return new Error(`上游模型列表接口返回 HTTP ${body.upstreamStatus}。请检查上游服务状态；如为 401/403，请核对凭证。`);
+  if (body?.error === "dns") return new Error("上游域名无法解析。请检查系统 DNS 或当前网络/VPN。");
+  if (body?.error === "connection") return new Error("无法连接上游服务器。请检查当前网络、VPN/TUN 和上游地址。");
+  if (body?.error === "tls") return new Error("上游 TLS 安全连接失败。请检查证书、系统时间和上游域名。");
+  if (body?.error === "invalid_response") return new Error("上游返回的数据格式无效，或响应超过安全大小限制。");
+  if (body?.error === "result_not_saved") return new Error("上游连接成功，但模型结果未能保存到本机；请检查文件占用、磁盘空间或权限后重试。");
+  if (body?.error === "unavailable") return new Error(`上游模型列表接口暂不可用（本机服务 HTTP ${status}）。请检查服务地址和凭证。`);
+  return new Error(`上游连通测试失败（本机服务 HTTP ${status}）。`);
 }
 
 function registerUpstreamTestIpc({ ipcMain, isTrustedSender, getControlPort, getControlToken, fetchImpl = fetch } = {}) {

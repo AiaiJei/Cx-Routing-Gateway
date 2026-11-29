@@ -82,3 +82,11 @@ describe("Codex catalog status", () => {
     expect(screen.queryByRole("region", { name: "模型能力目录" })).not.toBeInTheDocument();
   });
 });
+
+it("labels the Codex values as a file snapshot and exposes its read time", () => {
+  render(<CodexStatusPanel available loading={false} status={{ ...baseStatus, configReadAt: "2026-11-29T02:30:00.000Z" }} />);
+  const panel = screen.getByRole("region", { name: "最近读取的配置快照" });
+  expect(within(panel).getByText(/磁盘配置文件的最近读取快照/)).toHaveTextContent("不能证明正在运行的 Codex 已加载");
+  expect(within(panel).getByText("2026-11-29T02:30:00.000Z")).toBeVisible();
+  expect(within(panel).getByText("读取到的模型")).toBeVisible();
+});

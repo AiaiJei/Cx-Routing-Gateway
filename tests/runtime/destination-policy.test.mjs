@@ -70,3 +70,14 @@ test('control rejects public-to-private changes before reading credentials or ma
   assert.equal(response.status, 502);
   assert.equal((await response.json()).error, 'destination_changed');
 });
+
+test('OS-provided proxy-mapped addresses are preserved without substituting public DNS', async () => {
+  const { validateUpstreamDestination } = await import('../../packages/shared/src/destination-policy.mjs');
+  const seen = [];
+  const result = await validateUpstreamDestination('https://provider.example/v1', {
+    lookup: async (hostname, options) => { seen.push({ hostname, options }); return [{ address: '198.18.0.42', family: 4 }]; },
+  });
+  assert.deepEqual(result.addresses, ['198.18.0.42']);
+  assert.equal(seen[0].hostname, 'provider.example');
+  assert.deepEqual(seen[0].options, { all: true });
+});

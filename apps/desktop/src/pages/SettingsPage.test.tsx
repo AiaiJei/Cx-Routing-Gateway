@@ -226,3 +226,17 @@ describe("SettingsPage", () => {
     }
   });
 });
+
+it("explains that Gateway network requests follow the operating system by default", async () => {
+  const original = { ...defaultWorkspaceClient };
+  const snapshot = await original.getWorkspace();
+  Object.assign(defaultWorkspaceClient, { getWorkspace: async () => ({ ...snapshot, meta: { source: "runtime", live: true }, settings: snapshot.settings.map(setting => setting.label === "网络请求策略" ? { ...setting, value: "跟随本机网络（默认）", available: true } : setting) }) });
+  try {
+    render(<SettingsPage />);
+    expect(await screen.findByLabelText("网络请求策略")).toHaveValue("跟随本机网络（默认）");
+    expect(screen.getByText(/跟随系统 DNS 与当前路由（含 VPN\/TUN）/)).toHaveTextContent("不读取或覆盖 WinINET/WinHTTP 显式代理");
+  } finally {
+    for (const key of Object.keys(defaultWorkspaceClient)) if (!(key in original)) delete (defaultWorkspaceClient as any)[key];
+    Object.assign(defaultWorkspaceClient, original);
+  }
+});

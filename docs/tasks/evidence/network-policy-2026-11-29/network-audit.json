@@ -1,0 +1,22 @@
+{
+  "task_id": "CXRG-NETWORK-POLICY-20261129",
+  "collected_at": "2026-11-29 Asia/Shanghai",
+  "scope": "read-only host/network and repository inspection before implementation",
+  "observations": [
+    "The host uses an active transparent virtual network path; operating-system DNS answers differed from an explicitly queried physical-network resolver. Exact hostnames, addresses, interface labels, process IDs and credentials are intentionally omitted.",
+    "The Gateway outbound upstream check uses the OS DNS lookup API and native HTTP/TLS sockets connected to the resolved address; it does not explicitly apply WinINET/WinHTTP proxy configuration or replace DNS. Transparent OS routing can still intercept the socket.",
+    "The shared destination policy preserves the OS-resolved address set but does not classify all special-purpose ranges; test coverage must prevent accidental substitution with public DNS.",
+    "Upstream discovery currently uses only the first resolved address and collapses most transport and upstream HTTP errors to one unavailable code. A failed check does not persist a failed-check timestamp/status.",
+    "Upstream UI derives connected status from historical lastCheckedAt; a later failed attempt can leave the previous success visible.",
+    "Codex status reads a config-file snapshot selected by the Desktop process environment at startup; the panel does not show read time or verify which configuration a running Codex process loaded.",
+    "Request-log deletion updates the shared configuration store; control-server generic exception handling converts storage failures to HTTP 500 internal_error, while Electron IPC reports only the status code.",
+    "The actual cause of the Owner-reported HTTP 500 and exact upstream 502 request remain unreproduced; no real provider request or user log/config content was read."
+  ],
+  "testable_followups": [
+    "Automated local tests with fake DNS answers and loopback HTTP/TLS servers.",
+    "Injected transient/permanent filesystem errors in temporary directories.",
+    "Desktop UI tests asserting truthful state labels and safe diagnostic messages."
+  ],
+  "external_research": "NOT_RELEVANT for the current bounded implementation: existing outbound path and lock implementation are present in repository; focused behavior is verified with local automated tests. Revisit official Node/Windows documentation if implementation needs new proxy-resolution semantics.",
+  "host_specific_evidence": "NOT_RETAINED in the PR to avoid publishing Owner-specific network topology."
+}

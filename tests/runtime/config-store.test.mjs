@@ -14,6 +14,7 @@ test('ConfigStore creates a versioned empty configuration and persists updates a
   const initial = await store.read();
   assert.equal(initial.version, 1);
   assert.deepEqual(initial.upstreams, []);
+  assert.equal(initial.settings.networkPolicy, 'system');
   const updated = await store.update((config) => ({
     ...config,
     upstreams: [{ id: 'up-1', name: 'Local', baseUrl: 'http://127.0.0.1:9999', protocol: 'Chat', enabled: true }],
@@ -222,4 +223,24 @@ test('ConfigStore does not retry unrelated rename failures', async t => {
   await assert.rejects(store.update(config => ({ ...config, usage: [{ requestId: 'uncommitted' }] })), { code: 'EIO' });
   assert.equal(attempts, 1);
   assert.deepEqual(await store.read(), initial);
+});
+
+test('ConfigStore retries transient Windows backup-copy contention without replaying the update', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cxrg-config-copy-lock-'));
+  const file = path.join(dir, 'config.json');
+  const store = new ConfigStore(file);
+  await store.read();
+  const copyFile = fs.copyFile;
+  let attempts = 0;
+  let mutations = 0;
+  t.mock.method(fs, 'copyFile', async (...args) => {
+    attempts += 1;
+    if (attempts < 3) throw Object.assign(new Error('temporary file contention'), { code: 'EBUSY' });
+    return copyFile(...args);
+  });
+  await store.update(config => { mutations += 1; return { ...config, usage: [{ requestId: 'clear-once' }] }; });
+  assert.equal(attempts, 3);
+  assert.equal(mutations, 1);
+  assert.deepEqual((await store.read()).usage, [{ requestId: 'clear-once' }]);
+  await assert.rejects(fs.access(`${file}.lock`), { code: 'ENOENT' });
 });

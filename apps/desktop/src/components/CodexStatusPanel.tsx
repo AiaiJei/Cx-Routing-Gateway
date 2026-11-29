@@ -31,10 +31,10 @@ export function CodexStatusPanel({
   loading: boolean;
 }) {
   return (
-    <section className="codex-current" aria-label="当前生效配置">
+    <section className="codex-current" aria-label="最近读取的配置快照">
       <dl className="codex-current-values">
         <div>
-          <dt>当前接入</dt>
+          <dt>配置文件接入</dt>
           <dd>
             {!available
               ? "本机状态未读取"
@@ -48,7 +48,7 @@ export function CodexStatusPanel({
         {status && (
           <>
             <div>
-              <dt>当前提供商</dt>
+              <dt>配置文件提供商</dt>
               <dd>
                 {status.mode === "direct"
                   ? status.direct?.name || "无法识别"
@@ -58,7 +58,7 @@ export function CodexStatusPanel({
               </dd>
             </div>
             <div>
-              <dt>当前模型</dt>
+              <dt>读取到的模型</dt>
               <dd>{status.model || status.direct?.model || "由 Codex 选择"}</dd>
             </div>
           </>
@@ -66,13 +66,18 @@ export function CodexStatusPanel({
       </dl>
       {status && (
         <>
+          <p className="helper-text">磁盘配置文件的最近读取快照；不能证明正在运行的 Codex 已加载这些内容。</p>
           <p className="codex-path">
             <span>配置文件</span>
             <code>{status.configPath}</code>
           </p>
+          <p className="codex-path">
+            <span>读取时间</span>
+            <code>{status.configReadAt || "未记录"}</code>
+          </p>
           {(status.direct?.baseUrl || status.baseUrl) && (
             <p className="codex-path">
-              <span>接入地址</span>
+              <span>配置文件地址</span>
               <code>{status.direct?.baseUrl || status.baseUrl}</code>
             </p>
           )}

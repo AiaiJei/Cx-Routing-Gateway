@@ -21,7 +21,7 @@ export const emptyConfig = () => ({
   routes: [],
   clientKeys: [],
   usage: [],
-  settings: { gatewayHost: '127.0.0.1', gatewayPort: 4318, usageRetentionCount: 1000 },
+  settings: { gatewayHost: '127.0.0.1', gatewayPort: 4318, usageRetentionCount: 1000, networkPolicy: 'system' },
 });
 
 export class ConfigStore {
@@ -94,7 +94,7 @@ export class ConfigStore {
     const lockPath = `${this.filePath}.lock`;
     await fs.mkdir(path.dirname(this.filePath), { recursive: true });
     const releaseMutex = await acquireConfigMutex(this.filePath);
-    if (!releaseMutex) throw new Error('Configuration store is busy');
+    if (!releaseMutex) throw Object.assign(new Error('Configuration store is busy'), { code: 'CONFIG_STORE_BUSY' });
     try {
       for (let attempt = 0; attempt < 100; attempt += 1) {
         try {
@@ -118,7 +118,7 @@ export class ConfigStore {
           await new Promise((resolve) => setTimeout(resolve, 25));
         }
       }
-      throw new Error('Configuration store is busy');
+      throw Object.assign(new Error('Configuration store is busy'), { code: 'CONFIG_STORE_BUSY' });
     } catch (error) {
       await releaseMutex();
       throw error;
@@ -128,7 +128,15 @@ export class ConfigStore {
   async write(value, keepBackup) {
     await fs.mkdir(path.dirname(this.filePath), { recursive: true });
     if (keepBackup) {
-      try { await fs.copyFile(this.filePath, `${this.filePath}.bak`); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+      try {
+        for (let attempt = 0; ; attempt += 1) {
+          try { await fs.copyFile(this.filePath, `${this.filePath}.bak`); break; }
+          catch (error) {
+            if (!['EPERM', 'EBUSY'].includes(error.code) || attempt === 5) throw error;
+            await new Promise(resolve => setTimeout(resolve, 25 * (attempt + 1)));
+          }
+        }
+      } catch (error) { if (error.code !== 'ENOENT') throw error; }
     }
     const temporary = `${this.filePath}.${process.pid}.tmp`;
     await fs.writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });

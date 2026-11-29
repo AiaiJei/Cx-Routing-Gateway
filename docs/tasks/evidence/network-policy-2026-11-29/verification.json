@@ -1,0 +1,63 @@
+{
+  "task_id": "CXRG-NETWORK-POLICY-20261129",
+  "captured_at": "2026-11-29 Asia/Shanghai",
+  "baseline": {
+    "runtime_command": "node --test tests/runtime/destination-policy.test.mjs tests/runtime/control-server.test.mjs tests/runtime/config-store.test.mjs tests/runtime/upstream-test-ipc.test.mjs",
+    "runtime": "PASS 47/47",
+    "desktop_command": "npm test -- src/pages/UpstreamsPage.test.tsx src/pages/LogsPage.test.tsx src/pages/SettingsPage.test.tsx src/components/CodexStatusPanel.test.tsx src/data/workspace-client.test.ts",
+    "desktop": "PASS 100/100"
+  },
+  "focused_verification": {
+    "runtime": "PASS 91/91 at the final focused phase; local simulated DNS/TCP/TLS/HTTP cases only",
+    "desktop": "PASS 81/81 including upstream, Codex snapshot, Settings and workspace mapping"
+  },
+  "final_verification": {
+    "runtime_command": "npm test",
+    "runtime": "PASS 543/543",
+    "desktop_command": "npm test (apps/desktop)",
+    "desktop": "PASS 369/369 across 41 files",
+    "build_command": "npm run build (apps/desktop)",
+    "build": "PASS TypeScript project build and Vite production bundle",
+    "whitespace": "PASS git -c core.whitespace=cr-at-eol diff --check",
+    "coverage_note": "Includes deterministic DNS/socket/TLS/timeout classification and a 300ms shared-deadline test for multi-address retries."
+  },
+  "browser_smoke": {
+    "server": "isolated Vite development server; HTTP 200",
+    "viewports": [
+      "1280x720",
+      "390x844"
+    ],
+    "routes": [
+      "#/settings",
+      "#/upstreams"
+    ],
+    "observed": [
+      "Settings shows the read-only example network policy row at narrow and wide sizes.",
+      "Upstreams page retains a scrollable table region at narrow size; page content remains readable."
+    ],
+    "limitations": "Browser preview is fixture-only, not a live Desktop runtime; no production Desktop process or user data was opened."
+  },
+  "security_and_scope": {
+    "real_provider_or_model_requests": 0,
+    "real_request_log_clears": 0,
+    "live_codex_config_read_or_write": "NOT_RUN during implementation tests",
+    "host_proxy_dns_routes_mutated": false,
+    "credentials_or_provider_response_bodies_recorded": false,
+    "exact_owner_reported_502_or_500_reproduced": "NOT_RUN; deterministic network and storage failures were injected in local tests",
+    "npm_ci_note": "Installed from the existing lockfile in the task worktree only; npm reported 6 moderate dependency advisories. No dependencies or lockfile were changed.",
+    "explicit_windows_proxy": "NOT_APPLIED; the Settings copy now discloses that this implementation follows system DNS/socket routing and transparent VPN/TUN, not WinINET/WinHTTP proxy configuration."
+  },
+  "review": {
+    "implementation_self_review": "PASS; checked transport/error mapping, storage paths, UI fallback and scoped diff",
+    "independent_review": "NOT_RUN; no subagent was requested/authorized"
+  },
+  "owner_acceptance": "PENDING",
+  "integration": {
+    "branch": "codex/network-policy-20261129",
+    "base": "master@c7d1e73933891b1cc84af2cd9af25e74a394524d",
+    "commit": "NOT_YET_CREATED",
+    "pull_request": "NOT_YET_CREATED",
+    "merged": false,
+    "released": false
+  }
+}

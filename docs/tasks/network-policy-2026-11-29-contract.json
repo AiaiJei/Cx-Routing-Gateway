@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "project_id": "cx-routing-gateway",
+  "repo_id": "aiaijei-cx-routing-gateway",
+  "task_id": "CXRG-NETWORK-POLICY-20261129",
+  "contract_revision": 4,
+  "contract_path": ".codex/codex-awg-task-contracts/CXRG-NETWORK-POLICY-20261129.json",
+  "archive_contract_path": "docs/tasks/network-policy-2026-11-29-contract.json",
+  "project": "Cx-Routing Gateway",
+  "repository": "AiaiJei/Cx-Routing-Gateway",
+  "state": "active",
+  "branch": "codex/network-policy-20261129",
+  "worktree_directory": ".tmp/worktrees",
+  "worktree": ".tmp/worktrees/network-policy-20261129",
+  "base_commit": "c7d1e73933891b1cc84af2cd9af25e74a394524d",
+  "base_branch": "master",
+  "pull_request_base_branch": "master",
+  "scope_paths": [
+    ".codex/awg-task.json",
+    ".codex/codex-awg-task-contracts/CXRG-NETWORK-POLICY-20261129.json",
+    ".tmp/worktrees/network-policy-20261129",
+    ".tmp/worktrees/network-policy-20261129/**",
+    "apps/desktop/electron/main.cjs",
+    "apps/desktop/electron/upstream-test-ipc.cjs",
+    "apps/desktop/electron/codex-config-service.cjs",
+    "apps/desktop/src/components/CodexStatusPanel.tsx",
+    "apps/desktop/src/components/CodexStatusPanel.test.tsx",
+    "apps/desktop/src/data/workspace-client.ts",
+    "apps/desktop/src/data/workspace-client.test.ts",
+    "apps/desktop/src/domain/codex-management.ts",
+    "apps/desktop/src/domain/types.ts",
+    "apps/desktop/src/pages/UpstreamsPage.tsx",
+    "apps/desktop/src/pages/UpstreamsPage.test.tsx",
+    "apps/desktop/src/pages/LogsPage.tsx",
+    "apps/desktop/src/pages/LogsPage.test.tsx",
+    "apps/desktop/src/pages/SettingsPage.tsx",
+    "apps/desktop/src/pages/SettingsPage.test.tsx",
+    "packages/shared/src/config-store.mjs",
+    "packages/shared/src/destination-policy.mjs",
+    "services/local-control/src/server.mjs",
+    "tests/runtime/config-store.test.mjs",
+    "tests/runtime/control-server.test.mjs",
+    "tests/runtime/destination-policy.test.mjs",
+    "tests/runtime/upstream-test-ipc.test.mjs",
+    "docs/tasks/network-policy-2026-11-29-contract.json",
+    "docs/tasks/network-policy-2026-11-29-plan.md",
+    "docs/tasks/evidence/network-policy-2026-11-29/**",
+    "apps/desktop/electron/control-api-errors.cjs",
+    "tests/runtime/control-api-errors.test.mjs",
+    "tests/runtime/codex-config.test.mjs",
+    "apps/desktop/src/data/fixtures.ts"
+  ],
+  "allowed_external_paths": [],
+  "authorization": {
+    "implementation": true,
+    "evidence_append": true,
+    "create_worktree": true,
+    "local_tests": true,
+    "local_build": true,
+    "isolated_local_smoke": true,
+    "commit": true,
+    "push": true,
+    "pull_request": true,
+    "merge": false,
+    "release": false,
+    "github_release": false,
+    "version_bump": false,
+    "local_desktop_test_release": false,
+    "local_desktop_official_release": false,
+    "sync_main_worktree": false,
+    "delete": false
+  },
+  "authorization_source": "Owner requested a dedicated PR for recurring Gateway instability, clarified that the default network strategy must follow the local operating-system network, and instructed to begin execution. Owner also added the request-log clearing HTTP 500 symptom to this task. Authorized: scoped implementation, local tests/build/smoke, commit/push and a dedicated PR. Not authorized: changing host networking/proxy/DNS, real provider/model calls, reading or changing live credentials/configuration data, merging, release/version changes, deleting files or modifying running Desktop/Gateway processes.",
+  "product_boundaries": [
+    "Default outbound behavior follows the operating system resolver, routes, VPN/TUN and other active local network path; do not force direct connectivity, change DNS, or mutate proxy/network settings.",
+    "Settings may show the effective system-network policy; do not add an unrequested alternate/manual proxy mode in this task.",
+    "Keep upstream credentials, auth headers, request bodies and provider response bodies out of logs, UI diagnostics and evidence.",
+    "Distinguish Gateway-owned HTTP 502 from an upstream-origin HTTP status and from DNS/TCP/TLS/timeout failures.",
+    "Codex page must distinguish the last-read configuration-file snapshot from proof of what a running Codex process has loaded.",
+    "Do not report a previous successful upstream check as current success after a later failed check.",
+    "The system-following policy uses the operating-system DNS result and socket routing (including transparent VPN/TUN); it does not consume or change WinINET/WinHTTP explicit proxy settings. Do not imply that an explicit Windows proxy is applied."
+  ],
+  "acceptance_criteria": [
+    "Focused regressions cover system DNS/proxy-assigned 198.18/15 addresses without substituting public DNS, and bounded fallback across multiple approved addresses.",
+    "Upstream connection results preserve safe error categories and latest-check state; failed attempts do not appear as currently connected while last successful models remain clearly historical.",
+    "Codex status labels file snapshot/read time truthfully and does not claim the running client has reloaded the file.",
+    "Request-log clear handles transient Windows file contention with bounded retry where safe and returns an actionable, sanitized error category for persistent storage failures instead of a generic status-only message.",
+    "Settings displays the active system-following network policy and states that Gateway does not force a proxy, direct route, or alternate DNS.",
+    "Relevant runtime and Desktop tests plus Desktop production build pass; no real provider/model calls and no live user data mutations are performed.",
+    "Dedicated PR contains only this task; it remains unmerged and unpublished.",
+    "The Settings explanation clearly distinguishes OS DNS/routes/TUN from explicit WinINET/WinHTTP proxy settings; no custom proxy mode is offered in this task."
+  ],
+  "verification_plan": [
+    "Capture baseline focused tests before edits.",
+    "Add focused failing tests for DNS policy preservation, multi-address retries, latest upstream failure state, Codex snapshot labeling, and log-clear transient/persistent storage errors.",
+    "Implement the smallest responsible changes and rerun focused runtime/Desktop tests after each layer.",
+    "Run complete runtime tests, complete Desktop tests, TypeScript/production build, diff/whitespace checks and review security-sensitive error outputs for secrets/path leakage.",
+    "Run isolated local UI/runtime checks only with fixtures and loopback services; record external provider calls and Owner acceptance as NOT_RUN.",
+    "Commit, push and open a dedicated PR against master; do not merge or release."
+  ],
+  "roles": {
+    "implementation": "Current agent",
+    "review": "Current agent performs a read-only self-review; independent review is NOT_RUN unless separately available",
+    "owner": "Approves any later merge/release and final runtime acceptance"
+  },
+  "rollback": "Revert only this task branch/PR commits or close this PR. Preserve master, PR #30 and its worktree, all existing untracked artifacts, user runtime data/configuration, credentials, proxy/DNS/network settings and running applications.",
+  "status": {
+    "implementation": "PASS",
+    "verification": "PASS",
+    "independent_review": "NOT_RUN",
+    "owner_acceptance": "PENDING"
+  },
+  "revision_history": [
+    {
+      "revision": 2,
+      "date": "2026-11-29",
+      "reason": "Execution plan split network diagnostics, truthful upstream result states, Codex file-snapshot labeling and clear-log storage error handling into independently testable modules; added the safe Desktop control-error mapper and its focused tests."
+    },
+    {
+      "revision": 3,
+      "date": "2026-11-29",
+      "reason": "Browser preview uses fixture data, so added the authorized fixture settings source to the scope to keep the new read-only system-network policy visible in both preview and runtime views."
+    },
+    {
+      "revision": 4,
+      "date": "2026-11-29",
+      "reason": "Source review confirmed native Node sockets follow OS DNS/routes/TUN but do not consume WinINET/WinHTTP explicit proxy configuration; this limitation is now disclosed in Settings and the task contract."
+    }
+  ],
+  "verification_summary": "Runtime 543/543; Desktop 369/369; TypeScript/Vite production build PASS; isolated browser preview 1280x720 and 390x844. Provider calls and live data mutations NOT_RUN."
+}

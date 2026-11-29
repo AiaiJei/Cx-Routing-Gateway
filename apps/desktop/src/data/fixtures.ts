@@ -37,6 +37,7 @@ export const workspaceFixtures: WorkspaceFixtures = {
   settings: [
     { label: "Gateway 监听地址", value: "127.0.0.1", available: false },
     { label: "本机端口", value: "8317", available: false },
+    { label: "网络请求策略", value: "跟随本机网络（默认）", available: false },
     { label: "日志保留期", value: "30 天", available: false },
     { label: "开机启动", value: "关闭", available: false },
   ],

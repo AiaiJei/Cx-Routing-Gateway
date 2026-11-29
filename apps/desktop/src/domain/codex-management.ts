@@ -28,6 +28,7 @@ export type CodexCatalogSync = {
 export type CodexStatus = {
   configScope: "user";
   configPath: string;
+  configReadAt?: string;
   exists: boolean;
   revision: string;
   configured: boolean;

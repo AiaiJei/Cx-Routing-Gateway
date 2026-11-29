@@ -10,6 +10,7 @@ const { createGitHubTokenService } = require("./github-token-service.cjs");
 const { registerGitHubUpdateIpc } = require("./github-update-ipc.cjs");
 const { registerUpstreamEditIpc } = require("./upstream-edit-ipc.cjs");
 const { registerUpstreamTestIpc } = require("./upstream-test-ipc.cjs");
+const { requestLogClearFailure } = require("./control-api-errors.cjs");
 const { createCodexConfigService } = require("./codex-config-service.cjs");
 const { createCodexRuntimeClient } = require("./codex-runtime-client.cjs");
 const { registerCodexIpc } = require("./codex-ipc.cjs");
@@ -213,7 +214,10 @@ ipcMain.handle("runtime:permanently-delete-client-key", async (event, id) => {
 ipcMain.handle("runtime:clear-request-logs", async (event) => {
   if (!trustedSender(event)) throw new Error("Untrusted runtime request");
   const response = await fetch(`http://127.0.0.1:${controlPort}/v1/control/logs`, { method: "DELETE", headers: { authorization: `Bearer ${runtime?.controlToken || ""}` } });
-  if (!response.ok) throw new Error(`Request log clearing returned ${response.status}`);
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw requestLogClearFailure(response.status, body?.error);
+  }
   return response.json();
 });
 

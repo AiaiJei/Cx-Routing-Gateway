@@ -341,3 +341,11 @@ test('Codex refuses ambiguous provider shapes during preview and writes nothing'
   const scalarProvider = await fixture({ original: 'model_providers.cx_routing_gateway = 3\n' });
   await assert.rejects(scalarProvider.service.preview({ mode: 'gateway', routeIds: ['route-1'], defaultRouteId: 'route-1' }), { code: 'CODEX_CONFIG_UNSUPPORTED' });
 });
+
+
+test('Codex status records when the on-disk configuration snapshot was read', async () => {
+  const { service } = await fixture({ original: 'model = "fixture-model"\n' });
+  const status = await service.getStatus();
+  assert.equal(typeof status.configReadAt, 'string');
+  assert.ok(Number.isFinite(Date.parse(status.configReadAt)));
+});

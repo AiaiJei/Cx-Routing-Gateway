@@ -1,0 +1,10 @@
+# Read-only self-review
+
+- **Review type:** implementation self-review by the task implementer. Independent review was not run because no review agent was requested or authorized.
+- **Network boundary:** outbound model-list checks retain the OS lookup answers and native socket route. The system-following mode includes OS routes/VPN/TUN, but native Node sockets do not consume WinINET/WinHTTP explicit proxy settings. No DNS server, proxy setting, adapter, route, or TUN state is changed. Only already validated addresses are candidates; retry is limited to transport errors and uses one monotonic total deadline, covered by a deterministic 300ms test. A provider HTTP status is not replayed.
+- **Privacy:** provider credentials still come from SecretVault and are only sent as request headers. Error replies retain only fixed error codes/status; response bodies, credentials, filesystem paths, and socket error text are not returned.
+- **Status truthfulness:** a failed newest check is persisted independently from last success; old models and success timestamp remain but are marked historical. If status persistence itself fails, the UI locally marks the attempted row failed and explains the persistence gap.
+- **Log clearing:** only bounded retries for transient backup-copy locks were added. Clear failures return safe categories; tests use injected errors and do not clear runtime logs.
+- **Codex:** panel values are explicitly described as the Gateway-read file snapshot with a read timestamp, not proof of the running Codex process state. The actual Owner-reported mismatch was not reproduced against a live Desktop process.
+- **Settings:** the system-following policy is read-only and visible in runtime and fixture views. No unapproved custom proxy mode or implicit direct mode was added.
+- **Open evidence gaps:** live provider behavior, exact original HTTP 502/500 causes, running Codex environment/config path matching, Owner acceptance, and independent review remain `NOT_RUN`.

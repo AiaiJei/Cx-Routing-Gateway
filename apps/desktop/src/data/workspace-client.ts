@@ -91,6 +91,32 @@ export const fixtureWorkspaceClient: WorkspaceClient = {
   },
 };
 
+function mapRuntimeUpstream(item: any): WorkspaceFixtures["upstreams"][number] {
+  const validLastCheck = item.lastCheck &&
+    (item.lastCheck.status === "success" || item.lastCheck.status === "failed") &&
+    typeof item.lastCheck.attemptedAt === "string";
+  const lastCheck = validLastCheck ? {
+    status: item.lastCheck.status,
+    attemptedAt: item.lastCheck.attemptedAt,
+    ...(typeof item.lastCheck.errorCode === "string" && item.lastCheck.errorCode.length <= 64 ? { errorCode: item.lastCheck.errorCode } : {}),
+    ...(Number.isInteger(item.lastCheck.upstreamStatus) && item.lastCheck.upstreamStatus >= 100 && item.lastCheck.upstreamStatus <= 599 ? { upstreamStatus: item.lastCheck.upstreamStatus } : {}),
+  } : undefined;
+  const lastCheckedAt = typeof item.lastCheckedAt === "string" && item.lastCheckedAt.length <= 64 ? item.lastCheckedAt : undefined;
+  const status = lastCheck?.status === "failed" ? "连接失败"
+    : lastCheckedAt ? "已连接"
+      : item.enabled ? "待测试" : "未连接";
+  return {
+    id: item.id,
+    name: item.name,
+    baseUrl: item.baseUrl,
+    credentialLabel: item.credentialRef ? "已配置（已脱敏）" : "未配置",
+    status,
+    models: Array.isArray(item.models) ? item.models : [],
+    ...(lastCheckedAt ? { lastCheckedAt } : {}),
+    ...(lastCheck ? { lastCheck } : {}),
+  };
+}
+
 export function mapRuntimeState(state: any): WorkspaceFixtures {
   const protocol = (value: string) => value as WorkspaceFixtures["routes"][number]["inboundProtocol"];
   const upstreamNames = new Map((Array.isArray(state.upstreams) ? state.upstreams : []).map((item: any) => [item.id, item.name]));
@@ -100,11 +126,11 @@ export function mapRuntimeState(state: any): WorkspaceFixtures {
     meta: { source: "runtime", live: true },
     ...(usageRetentionCount === undefined ? {} : { usageRetentionCount }),
     gateway: { state: state.runtimeStatus?.state === "failed" ? "启动失败" : "运行中", url: `http://${state.settings.gatewayHost}:${state.settings.gatewayPort}`, metrics: state.metrics },
-    upstreams: state.upstreams.map((item: any) => ({ id: item.id, name: item.name, baseUrl: item.baseUrl, credentialLabel: item.credentialRef ? "已配置（已脱敏）" : "未配置", status: (item.lastCheckedAt ? "已连接" : item.enabled ? "待测试" : "未连接") as WorkspaceFixtures["upstreams"][number]["status"], models: item.models || [] })),
+    upstreams: state.upstreams.map(mapRuntimeUpstream),
     routes: state.routes.map((item: any) => ({ id: item.id, alias: item.alias, inboundProtocol: protocol(item.inboundProtocol), outboundProtocol: protocol(item.outboundProtocol), enabled: item.enabled, failover: item.failover, ...(item.reasoning ? { reasoning: { min: item.reasoning.min, max: item.reasoning.max } } : {}), ...(item.capabilities ? { capabilities: structuredClone(item.capabilities) } : {}), targets: (item.targets?.length ? item.targets : [{ upstreamId: item.upstreamId, modelId: item.modelId }]).map((target: any) => ({ upstreamId: target.upstreamId, upstreamModel: target.modelId })) })),
     logs: (state.usage || []).map((item: any) => ({ id: item.requestId, time: item.createdAt, model: item.modelId, credential: "已脱敏", upstream: item.upstreamName || upstreamNames.get(item.upstreamId) || "—", reasoning: typeof item.reasoningEffort === "string" ? item.reasoningEffort : undefined, ...requestLogStatuses(item), ...requestLogTimings(item), error: gatewayErrorDescription(item), direction: `${item.inboundProtocol ?? "—"} → ${item.outboundProtocol ?? "—"} → ${item.inboundProtocol ?? "—"}`, status: (item.status === "completed" ? "成功" : "失败") as WorkspaceFixtures["logs"][number]["status"], durationMs: finiteMetric(item.durationMs) ?? null, stream: typeof item.stream === "boolean" ? item.stream : undefined, firstTokenMs: finiteMetric(item.firstTokenMs), tokens: sanitizeTokens(item.tokens), usageDiagnostic: usageDiagnostic(item.usageDiagnostic) })),
     credentials: state.clientKeys.map((item: any) => ({ id: item.id, label: item.name, preview: "cxrg_••••••••", scope: item.scope?.length ? item.scope.join(", ") : "全部模型", createdAt: item.createdAt.slice(0, 10), lastUsed: item.enabled ? (item.lastUsedAt || "暂无记录") : "已撤销", status: item.enabled ? "运行时" as const : "已撤销" as const })),
-    settings: [{ label: "Gateway 监听地址", value: state.settings.gatewayHost, available: true }, { label: "本机端口", value: String(state.settings.gatewayPort), available: true }, { label: "日志保留条数", value: `${state.settings.usageRetentionCount ?? 1000} 条`, available: true }, { label: "开机启动", value: "关闭", available: false }],
+    settings: [{ label: "Gateway 监听地址", value: state.settings.gatewayHost, available: true }, { label: "本机端口", value: String(state.settings.gatewayPort), available: true }, { label: "网络请求策略", value: "跟随本机网络（默认）", available: true }, { label: "日志保留条数", value: `${state.settings.usageRetentionCount ?? 1000} 条`, available: true }, { label: "开机启动", value: "关闭", available: false }],
   };
 }
 

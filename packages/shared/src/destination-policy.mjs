@@ -34,7 +34,7 @@ export async function validateUpstreamDestination(raw, { trustedPrivateNetwork =
   const host = value.hostname.replace(/^\[|\]$/g, '').toLowerCase();
   const records = await lookup(host, { all: true });
   const addresses = [...new Set(records.map(record => String(record.address).toLowerCase()))].sort();
-  if (!addresses.length) throw Object.assign(new Error('Upstream host did not resolve'), { statusCode: 400 });
+  if (!addresses.length) throw Object.assign(new Error('Upstream host did not resolve'), { code: 'dns_resolution_failed', statusCode: 502 });
   const classes = addresses.map(classifyAddress);
   if (classes.some(item => item.blocked)) throw Object.assign(new Error('Upstream destination is not trusted'), { statusCode: 400 });
   const hasPrivate = classes.some(item => item.private);
