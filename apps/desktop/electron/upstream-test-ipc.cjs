@@ -3,6 +3,10 @@ function upstreamTestFailure(status, body) {
     return new Error("上游内网 DNS 地址已变化，或公网与内网目标发生切换。请确认目标可信后，编辑并重新保存 Base URL。");
   }
   if (body?.error === "destination_untrusted") return new Error("上游地址解析失败或包含未经允许的网络地址（HTTP 502）。请检查域名解析和内网信任设置。");
+  if (body?.error === "system_proxy_resolution_failed" || body?.error === "invalid_proxy_configuration") return new Error("无法确定系统代理路径。请检查 Windows 系统代理或 PAC。");
+  if (body?.error === "proxy_connection_failed") return new Error("通过系统代理连接上游失败。请检查代理是否可用。");
+  if (body?.error === "proxy_auth_required") return new Error("系统代理要求身份验证。请先检查系统代理登录状态。");
+  if (body?.error === "redirect_rejected") return new Error("上游返回了重定向。请检查 Base URL 是否指向最终接口。");
   if (body?.error === "timeout") return new Error("上游连通测试超时（HTTP 502）。");
   if (body?.error === "upstream_http_error" && Number.isInteger(body.upstreamStatus)) return new Error(`上游模型列表接口返回 HTTP ${body.upstreamStatus}。请检查上游服务状态；如为 401/403，请核对凭证。`);
   if (body?.error === "dns") return new Error("上游域名无法解析。请检查系统 DNS 或当前网络/VPN。");

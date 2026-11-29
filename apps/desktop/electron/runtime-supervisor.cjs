@@ -59,17 +59,23 @@ async function startRuntime({ dataDir, masterKey, controlPort = 4319, gatewayPor
   const entries = [path.join(root, 'services', 'local-control', 'src', 'server.mjs'), path.join(root, 'services', 'gateway', 'src', 'server.mjs')];
   const ports = [controlPort, gatewayPort];
   if (process.versions.electron) {
-    const [{ ConfigStore }, { SecretVault }, { createControlServer }, { createGatewayServer }] = await Promise.all([
+    const [{ ConfigStore }, { SecretVault }, { createControlServer }, { createGatewayServer }, { resolveSystemProxyRoute }, { createSystemNetworkTransport }] = await Promise.all([
       import(pathToFileURL(path.join(root, 'packages', 'shared', 'src', 'config-store.mjs')).href),
       import(pathToFileURL(path.join(root, 'packages', 'shared', 'src', 'secret-vault.mjs')).href),
       import(pathToFileURL(entries[0]).href),
       import(pathToFileURL(entries[1]).href),
+      import(pathToFileURL(path.join(root, 'packages', 'shared', 'src', 'system-proxy-policy.mjs')).href),
+      import('./system-network-transport.mjs'),
     ]);
     const store = new ConfigStore(path.join(dataDir, 'config.json'));
     await store.recoverStaleLock();
     const vault = new SecretVault(path.join(dataDir, 'secrets.json'), masterKey);
-    const controlServer = createControlServer({ store, vault, controlToken });
-    const gatewayServer = createGatewayServer({ store, vault });
+    const { net, session } = require('electron');
+    const networkSession = session.fromPartition('cxrg-upstream-network', { cache: false });
+    await networkSession.setProxy({ mode: 'system' });
+    const systemNetworkTransport = createSystemNetworkTransport({ session: networkSession, net, resolveSystemProxyRoute });
+    const controlServer = createControlServer({ store, vault, controlToken, systemNetworkTransport });
+    const gatewayServer = createGatewayServer({ store, vault, systemNetworkTransport });
     let state = 'starting';
     let failure;
     const markFailed = (service, error) => { if (state !== 'stopping') { state = 'failed'; failure = { service, error: error?.message || String(error) }; } };

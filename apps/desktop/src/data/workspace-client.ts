@@ -50,7 +50,7 @@ function requestLogTimings(item: any): Partial<Pick<CallLog, "upstreamHeadersMs"
   };
 }
 
-const gatewayErrors: Record<string, string> = { all_upstreams_unavailable: "所有上游当前均不可用", upstream_error: "上游请求失败，请检查上游状态和日志", upstream_connection_reset: "上游连接被重置，请检查上游服务或网络", upstream_timeout: "上游响应超时", unsupported_feature: "当前请求包含不支持的协议特性", multiple_candidates_unsupported: "当前目标协议不支持一次生成多个候选结果", route_not_found: "路由未匹配到此请求协议", model_capability_unsupported: "模型配置明确不支持该请求能力", invalid_model_capabilities: "模型能力配置无效，请检查模型路由", invalid_max_output_tokens: "最大输出参数无效，请填写正整数", model_reasoning_range_conflict: "模型支持的推理强度与路由区间没有交集" };
+const gatewayErrors: Record<string, string> = { system_proxy_resolution_failed: "无法确定系统代理路径", invalid_proxy_configuration: "系统代理返回了无法使用的路径", proxy_connection_failed: "通过系统代理连接上游失败", proxy_auth_required: "系统代理要求身份验证", redirect_rejected: "上游返回了重定向，请检查 Base URL", all_upstreams_unavailable: "所有上游当前均不可用", upstream_error: "上游请求失败，请检查上游状态和日志", upstream_connection_reset: "上游连接被重置，请检查上游服务或网络", upstream_timeout: "上游响应超时", unsupported_feature: "当前请求包含不支持的协议特性", multiple_candidates_unsupported: "当前目标协议不支持一次生成多个候选结果", route_not_found: "路由未匹配到此请求协议", model_capability_unsupported: "模型配置明确不支持该请求能力", invalid_model_capabilities: "模型能力配置无效，请检查模型路由", invalid_max_output_tokens: "最大输出参数无效，请填写正整数", model_reasoning_range_conflict: "模型支持的推理强度与路由区间没有交集" };
 function gatewayErrorDescription(item: any): string | undefined {
   if (typeof item.errorCode !== "string") return undefined;
   const description = item.errorCode === "unsupported_feature" && (item.errorField || item.errorDirection) ? "当前目标协议无法表达该字段" : gatewayErrors[item.errorCode] || item.errorCode;

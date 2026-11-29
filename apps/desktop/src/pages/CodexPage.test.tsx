@@ -263,7 +263,7 @@ describe("Codex direct provider management", () => {
     expect(within(tabs).getAllByRole("tab")).toHaveLength(2);
     const direct = within(tabs).getByRole("tab", { name: /Codex 直连/ });
     expect(direct).toHaveAttribute("aria-selected", "true");
-    expect(direct).toHaveTextContent("生效中");
+    expect(direct).toHaveTextContent("配置中选用");
     expect(screen.getByRole("radio", { name: /官方默认/ })).not.toBeChecked();
     expect(screen.getByText("https://current.example/v1")).toBeVisible();
     direct.focus();
@@ -275,7 +275,7 @@ describe("Codex direct provider management", () => {
     expect(native.previewCodexConfig).not.toHaveBeenCalled();
     await user.keyboard("{Enter}");
     expect(gateway).toHaveAttribute("aria-selected", "true");
-    expect(direct).toHaveTextContent("生效中");
+    expect(direct).toHaveTextContent("配置中选用");
     expect(native.previewCodexConfig).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     const action = screen.getByRole("button", { name: "保存并启用网关" });
@@ -291,7 +291,7 @@ describe("Codex direct provider management", () => {
     expect(native.applyCodexConfig).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole("button", { name: "取消" }));
     expect(native.applyCodexConfig).not.toHaveBeenCalled();
-    expect(direct).toHaveTextContent("生效中");
+    expect(direct).toHaveTextContent("配置中选用");
     expect(action).toBeEnabled();
     await user.click(action);
     const confirmation = await screen.findByRole("dialog", {
@@ -301,7 +301,7 @@ describe("Codex direct provider management", () => {
       within(confirmation).getByRole("button", { name: "确认启用" }),
     );
     expect(await screen.findByText(/网关配置已保存并启用/)).toBeVisible();
-    expect(gateway).toHaveTextContent("生效中");
+    expect(gateway).toHaveTextContent("配置中选用");
     expect(native.applyCodexConfig).toHaveBeenCalled();
     expect(screen.queryByLabelText("推理强度")).not.toBeInTheDocument();
   });
@@ -329,7 +329,7 @@ describe("Codex direct provider management", () => {
       "true",
     );
     expect(screen.getByRole("tab", { name: /CX-RG 网关/ })).toHaveTextContent(
-      "生效中",
+      "配置中选用",
     );
     await user.click(screen.getByRole("button", { name: "切换到 Codex 直连" }));
     expect(await screen.findByRole("dialog", { name: "确认启用 Codex 直连" })).toBeVisible();
@@ -387,7 +387,7 @@ describe("Codex direct provider management", () => {
     );
     expect(native.applyCodexConfig).not.toHaveBeenCalled();
     expect(screen.getByRole("tab", { name: /Codex 直连/ })).toHaveTextContent(
-      "生效中",
+      "配置中选用",
     );
   });
 
@@ -584,7 +584,7 @@ describe("Codex direct provider management", () => {
       expectedRevision: "before",
     });
     expect(screen.getByRole("tab", { name: /CX-RG 网关/ })).toHaveTextContent(
-      "生效中",
+      "配置中选用",
     );
     expect(native.applyCodexConfig).toHaveBeenCalledTimes(1);
   });
@@ -835,7 +835,7 @@ describe("Codex direct provider management", () => {
     await screen.findByText(/当前接入无法识别/);
     for (const modeTab of screen.getAllByRole("tab")) {
       expect(modeTab).toHaveAttribute("aria-selected", "false");
-      expect(modeTab).not.toHaveTextContent("生效中");
+      expect(modeTab).not.toHaveTextContent("配置中选用");
     }
   });
 
@@ -968,7 +968,7 @@ describe("Codex direct provider management", () => {
       .getByRole("radio", { name: custom.name })
       .closest(".codex-direct-row")!;
     expect(
-      within(customRow as HTMLElement).queryByText("生效中"),
+      within(customRow as HTMLElement).queryByText("配置中选用"),
     ).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "删除 测试直连" })).toBeEnabled();
   });
@@ -1016,7 +1016,7 @@ describe("Codex direct provider management", () => {
       await screen.findByText("官方默认", { selector: "dd" }),
     ).toBeVisible();
     await waitFor(() => expect(getProfiles).toHaveBeenCalledTimes(2));
-    expect(screen.queryAllByText("生效中")).toHaveLength(1);
+    expect(screen.queryAllByText("配置中选用")).toHaveLength(1);
   });
 
   it("refreshes profiles and shows restored direct profile activity after Gateway restore", async () => {
@@ -1063,7 +1063,7 @@ describe("Codex direct provider management", () => {
     const customRow = screen
       .getByRole("radio", { name: custom.name })
       .closest(".codex-direct-row")!;
-    expect(within(customRow as HTMLElement).getByText("生效中")).toBeVisible();
+    expect(within(customRow as HTMLElement).getByText("配置中选用")).toBeVisible();
     expect(
       screen.getByRole("button", { name: "删除 测试直连" }),
     ).toBeDisabled();
@@ -1119,3 +1119,12 @@ describe("Codex direct provider management", () => {
     expect(screen.queryByText(/raw-status-body/)).not.toBeInTheDocument();
   });
 });
+
+  it("describes the configured access plan without claiming the running process has activated it", async () => {
+    setup();
+    mount();
+    await ready();
+    expect(screen.getAllByText("配置中选用")).toHaveLength(2);
+    expect(screen.getAllByText("配置中选用").length).toBeGreaterThan(0);
+    expect(screen.queryByText("生效中")).not.toBeInTheDocument();
+  });

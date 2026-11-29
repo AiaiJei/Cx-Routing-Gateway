@@ -1,10 +1,9 @@
-# Read-only self-review
+# Network stability review
 
-- **Review type:** implementation self-review by the task implementer. Independent review was not run because no review agent was requested or authorized. The GitHub Devin Review check later reported the full review was skipped because trial credits were exhausted.
-- **Network boundary:** outbound model-list checks retain the OS lookup answers and native socket route. The system-following mode includes OS routes/VPN/TUN, but native Node sockets do not consume WinINET/WinHTTP explicit proxy settings. No DNS server, proxy setting, adapter, route, or TUN state is changed. Only already validated addresses are candidates; retry is limited to transport errors and uses one monotonic total deadline, covered by a deterministic 300ms test. A provider HTTP status is not replayed.
-- **Privacy:** provider credentials still come from SecretVault and are only sent as request headers. Error replies retain only fixed error codes/status; response bodies, credentials, filesystem paths, and socket error text are not returned.
-- **Status truthfulness:** a failed newest check is persisted independently from last success; old models and success timestamp remain but are marked historical. If status persistence itself fails, the UI locally marks the attempted row failed and explains the persistence gap.
-- **Log clearing:** only bounded retries for transient backup-copy locks were added. Clear failures return safe categories; tests use injected errors and do not clear runtime logs.
-- **Codex:** panel values are explicitly described as the Gateway-read file snapshot with a read timestamp, not proof of the running Codex process state. The actual Owner-reported mismatch was not reproduced against a live Desktop process.
-- **Settings:** the system-following policy is read-only and visible in runtime and fixture views. No unapproved custom proxy mode or implicit direct mode was added.
-- **Open evidence gaps:** live provider behavior, exact original HTTP 502/500 causes, running Codex environment/config path matching, Owner acceptance, and independent review remain `NOT_RUN`.
+- Revision 9 independent read-only review: APPROVE; no actionable findings. Reviewed the exact implementation diff and Electron smoke fixture. The reviewer did not run tests or make network requests; local verification is recorded separately.
+- The Desktop resolves the system proxy per upstream URL. A top-level DIRECT decision retains approved-IP pinning. Electron implements the proxy route and any DIRECT fallback explicitly authorized by PAC; the latter can use Chromium DNS after local preflight.
+- The explicit PAC lookup has a 15-second cap. The existing provider response-header and overall request budgets remain; DNS/credential preflight and cancellation are covered.
+- Automatic recovery checks use TCP/TLS only, with no extra model/API request.
+- The packaged parser was checked through a fresh Windows app boot. Isolated Electron PAC fixtures cover proxy model discovery, proxied Chat, top-level DIRECT discovery, PAC-declared fallback, redirects and proxy failure.
+- Request-log clearing storage faults were tested with temporary configuration and injected errors. The actual original 500 and 502 were not reproduced; the Owner's provider and running Codex configuration were not exercised.
+- Codex mode/profile badges and the detail panel identify only the last-read file. Owner runtime acceptance remains pending.

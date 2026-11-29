@@ -128,12 +128,54 @@ async function requestJsonAtApprovedAddress(rawUrl, headers, approvedAddresses, 
   throw Object.assign(new Error('Upstream unavailable'), { code: 'network' });
 }
 
+function raceWithDeadline(work, deadline) {
+  const remaining = Math.ceil(deadline - performance.now());
+  if (remaining <= 0) return Promise.reject(Object.assign(new Error('Upstream timeout'), { code: 'timeout' }));
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(Object.assign(new Error('Upstream timeout'), { code: 'timeout' })), remaining);
+  });
+  return Promise.race([Promise.resolve().then(work), timeout]).finally(() => clearTimeout(timer));
+}
+
+async function requestModelsThroughProxy(transport, url, headers, timeoutMs) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await transport.request(url, { method: 'GET', headers, timeoutMs, signal: controller.signal });
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => {});
+      throw Object.assign(new Error('Upstream returned a non-success status'), { code: 'upstream_http_error', upstreamStatus: response.status });
+    }
+    if (!response.body) throw Object.assign(new Error('Invalid upstream model response'), { code: 'invalid_response' });
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let size = 0;
+    let data = '';
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > MAX_BODY) throw Object.assign(new Error('Upstream response too large'), { code: 'response_too_large' });
+        data += decoder.decode(value, { stream: true });
+      }
+    } finally { await reader.cancel().catch(() => {}); }
+    try { return JSON.parse(data + decoder.decode()); }
+    catch { throw Object.assign(new Error('Invalid upstream model response'), { code: 'invalid_response' }); }
+  } catch (error) {
+    if (controller.signal.aborted) throw Object.assign(new Error('Upstream timeout'), { code: 'timeout' });
+    throw error;
+  } finally { clearTimeout(timer); }
+}
+
 function upstreamFailure(error) {
   const source = String(error?.code || '');
   if (source === 'destination_changed') return { error: 'destination_changed' };
   if (source === 'destination_untrusted') return { error: 'destination_untrusted' };
   if (source === 'upstream_http_error' && Number.isInteger(error.upstreamStatus)) return { error: 'upstream_http_error', upstreamStatus: error.upstreamStatus };
-  if (source === 'timeout' || source === 'ETIMEDOUT' || source === 'ERR_SOCKET_CONNECTION_TIMEOUT') return { error: 'timeout' };
+  if (['system_proxy_resolution_failed', 'invalid_proxy_configuration', 'proxy_connection_failed', 'proxy_auth_required', 'redirect_rejected'].includes(source)) return { error: source };
+  if (source === 'network_timeout' || source === 'timeout' || source === 'ETIMEDOUT' || source === 'ERR_SOCKET_CONNECTION_TIMEOUT') return { error: 'timeout' };
   if (dnsErrors.has(source)) return { error: 'dns' };
   if (source.startsWith('ERR_TLS_') || source.startsWith('ERR_SSL_') || source.startsWith('CERT_') || source.startsWith('SELF_SIGNED_') || source.startsWith('UNABLE_TO_VERIFY_')) return { error: 'tls' };
   if (retryableNetworkErrors.has(source)) return { error: 'connection' };
@@ -155,7 +197,7 @@ function authorize(req, controlToken) {
   if (value !== `Bearer ${controlToken}`) throw Object.assign(new Error('Unauthorized'), { statusCode: 401 });
 }
 
-export function createControlServer({ store, vault, controlToken = process.env.CXRG_CONTROL_TOKEN, allowUnauthenticated = false, dnsLookup = dns.lookup, upstreamTestTimeoutMs = 5000 } = {}) {
+export function createControlServer({ store, vault, controlToken = process.env.CXRG_CONTROL_TOKEN, allowUnauthenticated = false, dnsLookup = dns.lookup, systemNetworkTransport, upstreamTestTimeoutMs = 5000 } = {}) {
   if (!store || !vault) throw new Error('Control server requires store and vault');
   if (!Number.isFinite(upstreamTestTimeoutMs) || upstreamTestTimeoutMs < 1 || upstreamTestTimeoutMs > 30_000) throw new Error('Invalid upstream test timeout');
   if (!controlToken && !allowUnauthenticated) throw new Error('CXRG_CONTROL_TOKEN is required for local-control');
@@ -352,19 +394,29 @@ export function createControlServer({ store, vault, controlToken = process.env.C
           await saveUpstreamCheck(upstream.id, lastCheck).catch(() => {});
           return send(res, 502, { ok: false, ...failure });
         };
+        const deadline = performance.now() + upstreamTestTimeoutMs;
+        const remaining = () => Math.ceil(deadline - performance.now());
         let destination;
         try {
-          destination = await validateBaseUrl(upstream.baseUrl, upstream.trustedPrivateNetwork === true, dnsLookup, upstream.approvedAddresses || []);
+          destination = await raceWithDeadline(() => validateBaseUrl(upstream.baseUrl, upstream.trustedPrivateNetwork === true, dnsLookup, upstream.approvedAddresses || []), deadline);
         } catch (error) {
-          if (error.code !== 'destination_changed' && !dnsErrors.has(error.code)) error.code = 'destination_untrusted';
+          if (error.code !== 'destination_changed' && error.code !== 'timeout' && !dnsErrors.has(error.code)) error.code = 'destination_untrusted';
           return recordFailure(error);
         }
         try {
           const headers = {};
-          const secret = upstream.credentialRef ? await vault.get(upstream.credentialRef) : undefined;
+          const secret = upstream.credentialRef ? await raceWithDeadline(() => vault.get(upstream.credentialRef), deadline) : undefined;
           if (secret) headers[upstream.protocol === 'Mes' ? 'x-api-key' : 'authorization'] = upstream.protocol === 'Mes' ? secret : `Bearer ${secret}`;
           if (upstream.protocol === 'Mes') headers['anthropic-version'] = '2026-10-21';
-          const payload = await requestJsonAtApprovedAddress(upstreamUrl(upstream.baseUrl, '/v1/models'), headers, destination.addresses, upstreamTestTimeoutMs);
+          const url = upstreamUrl(upstream.baseUrl, '/v1/models');
+          const routeTimeout = remaining();
+          if (routeTimeout <= 0) throw Object.assign(new Error('Upstream timeout'), { code: 'timeout' });
+          const destinationRoute = systemNetworkTransport ? await systemNetworkTransport.resolveRoute(url, routeTimeout) : { type: 'direct' };
+          const requestTimeout = remaining();
+          if (requestTimeout <= 0) throw Object.assign(new Error('Upstream timeout'), { code: 'timeout' });
+          const payload = destinationRoute.type === 'proxy'
+            ? await requestModelsThroughProxy(systemNetworkTransport, url, headers, requestTimeout)
+            : await requestJsonAtApprovedAddress(url, headers, destination.addresses, requestTimeout);
           if (!payload || !Array.isArray(payload.data)) return recordFailure(Object.assign(new Error('Invalid upstream model response'), { code: 'invalid_response' }));
           const models = payload.data.map((item) => item?.id).filter((id) => typeof id === 'string' && id.length > 0 && id.length <= 256);
           const lastCheck = { status: 'success', attemptedAt };

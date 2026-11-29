@@ -16,6 +16,7 @@ import { parseRequest as parseAdapterRequest, serializeRequest as serializeAdapt
 
 const DEFAULT_MAX_REQUEST_BODY_BYTES = 64 * 1024 * 1024;
 const pathProtocols = { '/v1/responses': 'Res', '/v1/messages': 'Mes', '/v1/chat/completions': 'Chat' };
+const outboundEndpoints = { Res: '/v1/responses', Mes: '/v1/messages', Chat: '/v1/chat/completions' };
 const upstreamStatusMap = new Map([
   [400, { clientStatus: 400, errorCode: 'upstream_http_400' }],
   [401, { clientStatus: 401, errorCode: 'upstream_http_401' }],
@@ -33,8 +34,18 @@ export function classifyUpstreamStatus(status) {
   return upstreamStatusMap.get(status) || { clientStatus: 502, errorCode: 'upstream_error' };
 }
 
+const proxyErrors = new Map([
+  ['system_proxy_resolution_failed', 'System proxy lookup failed'],
+  ['invalid_proxy_configuration', 'System proxy returned an unsupported route'],
+  ['proxy_connection_failed', 'System proxy connection failed'],
+  ['proxy_auth_required', 'System proxy authentication required'],
+  ['redirect_rejected', 'Upstream redirect rejected'],
+]);
+
 const connectionErrorCodes = new Set(['ECONNRESET', 'EPIPE', 'UND_ERR_SOCKET', 'ECONNABORTED']);
 function normalizeUpstreamError(error) {
+  if (error?.code === 'network_timeout') return upstreamTimeoutError();
+  if (proxyErrors.has(error?.code)) return Object.assign(new Error(proxyErrors.get(error.code)), { code: error.code, statusCode: 502 });
   let current = error;
   for (let depth = 0; current && depth < 3; depth += 1) {
     if (connectionErrorCodes.has(current.code)) return Object.assign(new Error('Upstream connection reset'), { code: 'upstream_connection_reset', statusCode: 502 });
@@ -250,6 +261,27 @@ function raceWithAbort(work, signal) {
     signal.addEventListener('abort', onAbort, { once: true });
   });
   return Promise.race([work, aborted]).finally(() => signal.removeEventListener('abort', onAbort));
+}
+
+function requestAbortedError() {
+  return Object.assign(new Error('Gateway request was cancelled'), { code: 'request_aborted', statusCode: 499 });
+}
+
+function raceWithRequestDeadline(work, signal, deadline, monotonicNow) {
+  if (signal.aborted) return Promise.reject(requestAbortedError());
+  const remaining = Math.ceil(deadline - monotonicNow());
+  if (remaining <= 0) return Promise.reject(upstreamTimeoutError());
+  let timer;
+  let onAbort;
+  const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(upstreamTimeoutError()), remaining); });
+  const aborted = new Promise((_, reject) => {
+    onAbort = () => reject(requestAbortedError());
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+  return Promise.race([Promise.resolve().then(work), timeout, aborted]).finally(() => {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', onAbort);
+  });
 }
 
 function connectAddress(target, address, port, timeoutMs, signal) {
@@ -509,7 +541,7 @@ async function markCredentialUsed(store, credential) {
   }
 }
 
-export function createGatewayServer({ store, vault, rateLimitPerMinute = 60, maxConcurrentRequests = 32, upstreamHeaderTimeoutMs = 300_000, upstreamHealthProbeTimeoutMs = 5000, maxRequestDurationMs = 600_000, routeTestTimeoutMs = 610_000, maxRequestBodyBytes = process.env.CXRG_MAX_REQUEST_BODY_BYTES, dnsLookup = dns.lookup, connectivityCheck = checkTransportConnectivity, now = Date.now, monotonicNow = () => performance.now() } = {}) {
+export function createGatewayServer({ store, vault, rateLimitPerMinute = 60, maxConcurrentRequests = 32, upstreamHeaderTimeoutMs = 300_000, upstreamHealthProbeTimeoutMs = 5000, maxRequestDurationMs = 600_000, routeTestTimeoutMs = 610_000, maxRequestBodyBytes = process.env.CXRG_MAX_REQUEST_BODY_BYTES, dnsLookup = dns.lookup, systemNetworkTransport, connectivityCheck = checkTransportConnectivity, now = Date.now, monotonicNow = () => performance.now() } = {}) {
   if (!store || !vault) throw new Error('Gateway server requires store and vault');
   const requestBodyLimitBytes = requestBodyLimit(maxRequestBodyBytes);
   const rateBuckets = new Map();
@@ -517,7 +549,7 @@ export function createGatewayServer({ store, vault, rateLimitPerMinute = 60, max
   const routeTestCredentials = new Map();
   const routeTestCalls = [];
   let inFlight = 0;
-  async function probeTarget(item) {
+  async function probeTarget(item, endpoint) {
     const health = item.health;
     if (health.probePromise) return health.probePromise;
     const generation = health.generation;
@@ -530,7 +562,21 @@ export function createGatewayServer({ store, vault, rateLimitPerMinute = 60, max
       try {
         const addresses = await raceWithAbort(validateDestination(item.upstream.baseUrl, item.upstream.trustedPrivateNetwork === true, item.upstream.approvedAddresses || [], dnsLookup), controller.signal);
         if (controller.signal.aborted) return false;
-        healthy = await raceWithAbort(connectivityCheck(item.upstream.baseUrl, addresses, upstreamHealthProbeTimeoutMs, controller.signal, monotonicNow), controller.signal);
+        if (systemNetworkTransport) {
+          const budget = Math.ceil(deadline - monotonicNow());
+          if (budget <= 0) throw upstreamTimeoutError();
+          healthy = await systemNetworkTransport.checkConnectivity(
+            upstreamUrl(item.upstream.baseUrl, endpoint),
+            addresses,
+            budget,
+            controller.signal,
+            (remaining, approvedAddresses) => connectivityCheck(item.upstream.baseUrl, approvedAddresses, remaining, controller.signal, monotonicNow),
+          );
+        } else {
+          const budget = Math.ceil(deadline - monotonicNow());
+          if (budget <= 0) throw upstreamTimeoutError();
+          healthy = await raceWithAbort(connectivityCheck(item.upstream.baseUrl, addresses, budget, controller.signal, monotonicNow), controller.signal);
+        }
       } catch {
         healthy = false;
       } finally {
@@ -585,7 +631,7 @@ export function createGatewayServer({ store, vault, rateLimitPerMinute = 60, max
         return;
       }
       if (targetHealth.generation !== requestGeneration) return;
-      if (!hasFallback) { targetHealth.failures = 0; return; }
+      if (!hasFallback) { targetHealth.failures = 0; targetHealth.openUntil = 0; return; }
       targetHealth.failures += 1;
       if (targetHealth.failures >= targetHealth.threshold) {
         targetHealth.failures = 0;
@@ -656,8 +702,17 @@ export function createGatewayServer({ store, vault, rateLimitPerMinute = 60, max
       });
       let selectedTarget;
       for (const item of candidates) {
+        if (requestController.signal.aborted) throw requestAbortedError();
         if (item.health.openUntil > now()) continue;
-        if (item.health.openUntil > 0 && !await probeTarget(item)) continue;
+        if (item.health.openUntil > 0) {
+          const recovered = await raceWithRequestDeadline(
+            () => probeTarget(item, outboundEndpoints[route.outboundProtocol]),
+            requestController.signal,
+            requestDeadline,
+            monotonicNow,
+          );
+          if (!recovered || item.health.openUntil > now() || requestController.signal.aborted) continue;
+        }
         selectedTarget = item;
         break;
       }
@@ -675,10 +730,17 @@ export function createGatewayServer({ store, vault, rateLimitPerMinute = 60, max
       const normalized = route.outboundProtocol === inbound ? null : parseAdapterRequest(inbound, input, { direction: inbound + '->' + route.outboundProtocol });
       compatibilityWarnings = normalized?.compatibilityWarnings;
       upstreamStarted = true;
-      const addresses = await validateDestination(upstream.baseUrl, upstream.trustedPrivateNetwork === true, upstream.approvedAddresses || [], dnsLookup);
-      const outboundPath = { Res: '/v1/responses', Mes: '/v1/messages', Chat: '/v1/chat/completions' }[route.outboundProtocol];
+      const addresses = await raceWithRequestDeadline(
+        () => validateDestination(upstream.baseUrl, upstream.trustedPrivateNetwork === true, upstream.approvedAddresses || [], dnsLookup),
+        requestController.signal,
+        requestDeadline,
+        monotonicNow,
+      );
+      const outboundPath = outboundEndpoints[route.outboundProtocol];
       const headers = { 'content-type': 'application/json', 'x-request-id': requestId };
-      const secret = upstream.credentialRef ? await vault.get(upstream.credentialRef) : undefined;
+      const secret = upstream.credentialRef
+        ? await raceWithRequestDeadline(() => vault.get(upstream.credentialRef), requestController.signal, requestDeadline, monotonicNow)
+        : undefined;
       if (secret) headers[route.outboundProtocol === 'Mes' ? 'x-api-key' : 'authorization'] = route.outboundProtocol === 'Mes' ? secret : `Bearer ${secret}`;
       if (route.outboundProtocol === 'Mes') headers['anthropic-version'] = '2026-10-21';
       const payload = route.outboundProtocol === inbound ? { ...input, model: route.modelId } : serializeAdapterRequest(route.outboundProtocol, normalized, route.modelId);
@@ -688,7 +750,20 @@ export function createGatewayServer({ store, vault, rateLimitPerMinute = 60, max
       }
       const serializedPayload = JSON.stringify(payload);
       headers['content-length'] = String(Buffer.byteLength(serializedPayload, 'utf8'));
-      const upstreamResponse = await fetchWithTimeout(upstreamUrl(upstream.baseUrl, outboundPath), { method: 'POST', headers, body: serializedPayload }, addresses, upstreamHeaderTimeoutMs, requestDeadline, requestController.signal, () => { upstreamTimedOut = true; }, monotonicNow);
+      const url = upstreamUrl(upstream.baseUrl, outboundPath);
+      const options = { method: 'POST', headers, body: serializedPayload };
+      const headerDeadline = Math.min(requestDeadline, monotonicNow() + upstreamHeaderTimeoutMs);
+      const remaining = () => {
+        const ms = Math.ceil(headerDeadline - monotonicNow());
+        if (ms <= 0) throw upstreamTimeoutError();
+        return ms;
+      };
+      const destinationRoute = systemNetworkTransport
+        ? await systemNetworkTransport.resolveRoute(url, remaining(), requestController.signal)
+        : { type: 'direct' };
+      const upstreamResponse = destinationRoute.type === 'proxy'
+        ? await systemNetworkTransport.request(url, { ...options, timeoutMs: remaining(), signal: requestController.signal })
+        : await fetchWithTimeout(url, options, addresses, remaining(), requestDeadline, requestController.signal, () => { upstreamTimedOut = true; }, monotonicNow);
       metrics.markUpstreamHeaders();
       upstreamStatus = upstreamResponse.status;
       if (upstreamResponse.status >= 300) {
@@ -738,7 +813,7 @@ export function createGatewayServer({ store, vault, rateLimitPerMinute = 60, max
       const streamFailurePhase = streamRequested && upstreamStarted
         ? (downstreamAborted ? 'downstream_closed' : upstreamStatus === undefined ? 'upstream_headers' : 'upstream_body')
         : undefined;
-      if (!downstreamAborted && upstreamStarted && (error.code === 'upstream_error' || error.code === 'upstream_connection_reset' || error.code === 'upstream_timeout' || !error.statusCode)) recordOutcome(true);
+      if (!downstreamAborted && upstreamStarted && (error.code === 'upstream_error' || error.code === 'upstream_connection_reset' || error.code === 'upstream_timeout' || proxyErrors.has(error.code) || !error.statusCode)) recordOutcome(true);
       if (route && upstream) await appendUsage(store, { requestId, createdAt: new Date(startedAt).toISOString(), durationMs: Math.max(0, monotonicNow() - requestStartedMonotonic), ...metrics?.snapshot(), ...(metrics ? { usageDiagnostic: metrics.usageDiagnostic() } : {}), ...(reasoningEffort ? { reasoningEffort } : {}), ...(compatibilityWarnings?.length ? { compatibilityWarnings } : {}), ...(gatewayStatus === undefined ? {} : { gatewayStatus }), ...(upstreamStatus === undefined ? {} : { upstreamStatus }), ...(streamFailurePhase ? { streamFailurePhase } : {}), inboundProtocol: inbound, outboundProtocol: route.outboundProtocol, routeId: route.id, upstreamId: upstream.id, upstreamName: upstream.name, modelId: route.modelId, status: error.statusCode === 400 ? 'rejected' : 'failed', errorCode: error.code || 'gateway_error', ...(error.field ? { errorField: error.field } : {}), ...(error.direction ? { errorDirection: error.direction } : {}), ...(error.toolType ? { errorToolType: error.toolType } : {}) });
       if (downstreamAborted) return;
       if (res.headersSent) {

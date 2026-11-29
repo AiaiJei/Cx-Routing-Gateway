@@ -1,151 +1,222 @@
 import { Readable } from 'node:stream';
-import { resolveSystemProxyRoute } from '../../../packages/shared/src/system-proxy-policy.mjs';
+import nodeNet from 'node:net';
+import tls from 'node:tls';
 
-function safeError(code) {
-  const messages = {
-    invalid_network_request: 'Invalid network request',
-    invalid_proxy_configuration: 'Invalid system proxy configuration',
-    system_proxy_resolution_failed: 'System proxy resolution failed',
-    network_timeout: 'Network request timed out',
-    request_aborted: 'Network request aborted',
-    proxy_connection_failed: 'System proxy connection failed',
-    network_request_failed: 'Network request failed',
-    redirect_rejected: 'Network redirect rejected',
-  };
-  return Object.assign(new Error(messages[code] || messages.network_request_failed), { code });
-}
+const messages = {
+  invalid_network_request: 'Invalid network request',
+  invalid_proxy_configuration: 'Invalid system proxy configuration',
+  system_proxy_resolution_failed: 'System proxy lookup failed',
+  network_timeout: 'Network request timed out',
+  request_aborted: 'Network request aborted',
+  proxy_connection_failed: 'System proxy connection failed',
+  proxy_auth_required: 'System proxy authentication required',
+  redirect_rejected: 'Upstream redirect rejected',
+};
+const safeError = code => Object.assign(new Error(messages[code]), { code });
 
 function validateUrl(value) {
-  if (typeof value !== 'string' || value.length > 8192) throw safeError('invalid_network_request');
   let url;
   try { url = new URL(value); } catch { throw safeError('invalid_network_request'); }
-  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw safeError('invalid_network_request');
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.hash) throw safeError('invalid_network_request');
   return url.href;
 }
 
 function validateTimeout(timeoutMs) {
-  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120000) throw safeError('network_timeout');
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2_147_483_647) throw safeError('network_timeout');
 }
 
-function makeHeaders(headers) {
-  if (headers === undefined) return {};
-  try {
-    const normalized = new Headers(headers);
-    return Object.fromEntries(normalized.entries());
-  } catch { throw safeError('invalid_network_request'); }
+function probeProxySocket(proxy, timeoutMs, signal) {
+  return new Promise(resolve => {
+    let socket;
+    let done = false;
+    let timer;
+    const finish = connected => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+      socket?.destroy();
+      resolve(connected);
+    };
+    const onAbort = () => finish(false);
+    if (signal?.aborted) return finish(false);
+    signal?.addEventListener('abort', onAbort, { once: true });
+    timer = setTimeout(() => finish(false), Math.max(1, timeoutMs));
+    const host = proxy.host.replace(/^\[(.*)\]$/, '$1');
+    try {
+      if (proxy.scheme === 'https') {
+        const options = { host, port: proxy.port, rejectUnauthorized: true };
+        if (!nodeNet.isIP(host)) options.servername = host;
+        socket = tls.connect(options, () => finish(true));
+      } else {
+        socket = nodeNet.createConnection({ host, port: proxy.port }, () => finish(true));
+      }
+      socket.once('error', () => finish(false));
+    } catch { finish(false); }
+  });
 }
 
-function makeBody(body) {
-  if (body === undefined || body === null) return undefined;
-  if (typeof body === 'string' || Buffer.isBuffer(body) || body instanceof Uint8Array || body instanceof ArrayBuffer) return body;
-  throw safeError('invalid_network_request');
-}
-
-export function createSystemNetworkTransport({ session, net }) {
-  if (!session || typeof session.resolveProxy !== 'function' || !net || typeof net.request !== 'function') {
+export function createSystemNetworkTransport({ session, net, resolveSystemProxyRoute, proxyResolutionTimeoutMs = 15_000 }) {
+  if (typeof session?.resolveProxy !== 'function' || typeof net?.request !== 'function' || typeof resolveSystemProxyRoute !== 'function') {
     throw safeError('invalid_network_request');
   }
+  validateTimeout(proxyResolutionTimeoutMs);
 
-  async function resolveRoute(url, timeoutMs) {
+  async function resolveRoute(url, timeoutMs, signal) {
     const target = validateUrl(url);
     validateTimeout(timeoutMs);
-    let timer;
+    if (signal?.aborted) throw safeError('request_aborted');
+    let timer, onAbort;
     try {
-      const rules = await Promise.race([
-        session.resolveProxy(target),
-        new Promise((_, reject) => { timer = setTimeout(() => reject(safeError('network_timeout')), timeoutMs); }),
-      ]);
-      return resolveSystemProxyRoute(rules);
-    } catch (error) {
-      if (error?.code === 'network_timeout' || error?.code === 'invalid_proxy_configuration') throw error;
-      throw safeError('system_proxy_resolution_failed');
-    } finally { clearTimeout(timer); }
+      const stop = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(safeError('network_timeout')), Math.min(timeoutMs, proxyResolutionTimeoutMs));
+        onAbort = () => reject(safeError('request_aborted'));
+        signal?.addEventListener('abort', onAbort, { once: true });
+      });
+      const lookup = Promise.resolve().then(() => session.resolveProxy(target))
+        .catch(() => { throw safeError('system_proxy_resolution_failed'); });
+      const rules = await Promise.race([lookup, stop]);
+      try { return resolveSystemProxyRoute(rules); }
+      catch { throw safeError('invalid_proxy_configuration'); }
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+    }
   }
 
-  async function request(url, options = {}) {
-    const target = validateUrl(url);
-    if (!options || typeof options !== 'object' || Array.isArray(options)) throw safeError('invalid_network_request');
-    const { method = 'GET', headers, body, timeoutMs, signal } = options;
-    validateTimeout(timeoutMs);
-    if (typeof method !== 'string' || !/^[A-Z]+$/.test(method)) throw safeError('invalid_network_request');
-    const requestHeaders = makeHeaders(headers);
-    const requestBody = makeBody(body);
-    if (signal !== undefined && (typeof signal.addEventListener !== 'function' || typeof signal.aborted !== 'boolean')) throw safeError('invalid_network_request');
-    if (signal?.aborted) throw safeError('request_aborted');
-    const deadline = performance.now() + timeoutMs;
-    let routeAbort;
-    let routeTimer;
-    let route;
-    try {
-      route = await Promise.race([
-        resolveRoute(target, timeoutMs),
-        new Promise((_, reject) => { routeTimer = setTimeout(() => reject(safeError('network_timeout')), timeoutMs); }),
-        ...(signal ? [new Promise((_, reject) => { routeAbort = () => reject(safeError('request_aborted')); signal.addEventListener('abort', routeAbort, { once: true }); })] : []),
-      ]);
-    } finally {
-      clearTimeout(routeTimer);
-      if (routeAbort) signal.removeEventListener('abort', routeAbort);
-    }
-    const remainingTimeout = Math.ceil(deadline - performance.now());
-    if (remainingTimeout < 1) throw safeError('network_timeout');
-    if (signal?.aborted) throw safeError('request_aborted');
-
+  function checkConnectivity(url, addresses, timeoutMs, signal, directCheck) {
     return new Promise((resolve, reject) => {
-      let request;
-      let finished = false;
-      const fail = (code) => {
-        if (finished) return;
-        finished = true;
+      let timer;
+      let done = false;
+      const finish = (error, value) => {
+        if (done) return;
+        done = true;
         clearTimeout(timer);
         signal?.removeEventListener('abort', onAbort);
-        try { request?.abort(); } catch {}
-        reject(safeError(code));
+        error ? reject(error) : resolve(value);
       };
-      const onAbort = () => fail('request_aborted');
-      const timer = setTimeout(() => fail('network_timeout'), remainingTimeout);
+      const onAbort = () => finish(safeError('request_aborted'));
+      if (signal?.aborted) return finish(safeError('request_aborted'));
+      timer = setTimeout(() => finish(null, false), timeoutMs);
       signal?.addEventListener('abort', onAbort, { once: true });
-      try {
-        request = net.request({
-          url: target,
-          session,
-          useSessionCookies: false,
-          redirect: 'error',
-          method,
-          headers: requestHeaders,
-        });
-        request.once('error', () => fail(route.type === 'proxy' ? 'proxy_connection_failed' : 'network_request_failed'));
-        request.once('response', (incoming) => {
-          if (incoming.statusCode >= 300 && incoming.statusCode < 400 && incoming.statusCode !== 304) {
-            incoming.destroy?.();
-            fail('redirect_rejected');
-            return;
-          }
-          if (finished) { incoming.destroy?.(); return; }
-          finished = true;
-          clearTimeout(timer);
-          signal?.removeEventListener('abort', onAbort);
-          const headersOut = new Headers();
-          for (const [name, value] of Object.entries(incoming.headers || {})) {
-            if (Array.isArray(value)) for (const entry of value) headersOut.append(name, String(entry));
-            else if (value !== undefined) headersOut.set(name, String(value));
-          }
-          try {
-            const bodyless = [204, 205, 304].includes(incoming.statusCode);
-            if (bodyless) {
-              if (typeof incoming.resume === 'function') incoming.resume();
-              else incoming.destroy?.();
-            }
-            resolve(new Response(bodyless ? null : Readable.toWeb(incoming), { status: incoming.statusCode, headers: headersOut }));
-          } catch {
-            incoming.destroy?.();
-            reject(safeError('network_request_failed'));
-          }
-        });
-        if (requestBody !== undefined) request.write(requestBody);
-        request.end();
-      } catch { fail(route.type === 'proxy' ? 'proxy_connection_failed' : 'network_request_failed'); }
+      (async () => {
+        const deadline = performance.now() + timeoutMs;
+        const route = await resolveRoute(url, timeoutMs, signal);
+        if (signal?.aborted) return finish(safeError('request_aborted'));
+        if (route.type === 'direct') {
+          const remaining = Math.ceil(deadline - performance.now());
+          return finish(null, remaining > 0 && Boolean(await directCheck?.(remaining, addresses)));
+        }
+        for (const proxy of route.proxies) {
+          if (signal?.aborted) return finish(safeError('request_aborted'));
+          const remaining = Math.ceil(deadline - performance.now());
+          if (remaining <= 0) return finish(null, false);
+          if (await probeProxySocket(proxy, remaining, signal)) return finish(null, true);
+        }
+        if (route.fallback === 'direct' && !signal?.aborted) {
+          const remaining = Math.ceil(deadline - performance.now());
+          return finish(null, remaining > 0 && Boolean(await directCheck?.(remaining, addresses)));
+        }
+        return finish(null, false);
+      })().catch(() => finish(null, false));
     });
   }
 
-  return { resolveRoute, request };
+  // Callers select this route only after their destination policy accepts the URL.
+  // Chromium applies the system proxy/PAC list, including its own fallback rules.
+  async function request(url, { method = 'GET', headers, body, timeoutMs, signal } = {}) {
+    const target = validateUrl(url);
+    validateTimeout(timeoutMs);
+    if (signal?.aborted) throw safeError('request_aborted');
+    if (method !== undefined && (typeof method !== 'string' || !/^[A-Z]+$/.test(method))) throw safeError('invalid_network_request');
+    let requestHeaders;
+    try { requestHeaders = new Headers(headers); }
+    catch { throw safeError('invalid_network_request'); }
+    if (body !== undefined && body !== null && typeof body !== 'string' && !Buffer.isBuffer(body) && !(body instanceof Uint8Array) && !(body instanceof ArrayBuffer)) {
+      throw safeError('invalid_network_request');
+    }
+    if (signal !== undefined && (typeof signal.addEventListener !== 'function' || typeof signal.aborted !== 'boolean')) {
+      throw safeError('invalid_network_request');
+    }
+    requestHeaders.delete('content-length'); // Chromium owns request framing.
+    return new Promise((resolve, reject) => {
+      let outgoing, incoming, controller;
+      let done = false;
+      const cleanup = () => {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', onAbort);
+      };
+      const stop = (code) => {
+        if (done) return;
+        done = true;
+        cleanup();
+        incoming?.destroy();
+        outgoing?.abort();
+        if (code) {
+          const error = safeError(code);
+          if (controller) controller.error(error);
+          else reject(error);
+        }
+      };
+      const onAbort = () => stop('request_aborted');
+      const timer = setTimeout(() => stop('network_timeout'), timeoutMs);
+      signal?.addEventListener('abort', onAbort, { once: true });
+      try {
+        outgoing = net.request({
+          url: target, session, method,
+          headers: Object.fromEntries(requestHeaders),
+          useSessionCookies: false, bypassCustomProtocolHandlers: true, redirect: 'manual',
+        });
+        outgoing.once('redirect', () => stop('redirect_rejected'));
+        outgoing.on('error', () => stop('proxy_connection_failed'));
+        outgoing.on('login', (auth, callback) => {
+          if (auth.isProxy) stop('proxy_auth_required');
+          else callback(); // Do not provide credential prompts or origin auth retries.
+        });
+        outgoing.once('response', response => {
+          if (done) { response.destroy(); return; }
+          incoming = response;
+          incoming.on('error', () => stop('proxy_connection_failed'));
+          if ([301, 302, 303, 307, 308].includes(incoming.statusCode) && incoming.headers?.location) {
+            stop('redirect_rejected');
+            return;
+          }
+          if (incoming.statusCode === 407) { stop('proxy_auth_required'); return; }
+          try {
+            const responseHeaders = new Headers();
+            for (const [name, value] of Object.entries(incoming.headers || {})) {
+              for (const entry of Array.isArray(value) ? value : [value]) responseHeaders.append(name, entry);
+            }
+            const bodyless = [204, 205, 304].includes(incoming.statusCode);
+            let responseBody = null;
+            if (!bodyless) {
+              const reader = Readable.toWeb(incoming).getReader();
+              responseBody = new ReadableStream({
+                start(value) { controller = value; },
+                async pull(value) {
+                  try {
+                    const { done: end, value: chunk } = await reader.read();
+                    if (done) return;
+                    if (end) { done = true; cleanup(); value.close(); }
+                    else value.enqueue(chunk);
+                  } catch { stop('proxy_connection_failed'); }
+                },
+                cancel() { stop(); return reader.cancel().catch(() => {}); },
+              });
+            }
+            const result = new Response(responseBody, { status: incoming.statusCode, headers: responseHeaders });
+            clearTimeout(timer); // This is the header budget. Callers enforce the body deadline.
+            if (bodyless) { done = true; cleanup(); incoming.resume(); }
+            resolve(result);
+          } catch {
+            controller = undefined;
+            stop('proxy_connection_failed');
+          }
+        });
+        outgoing.end(body);
+      } catch { stop('proxy_connection_failed'); }
+    });
+  }
+
+  return { resolveRoute, request, checkConnectivity };
 }

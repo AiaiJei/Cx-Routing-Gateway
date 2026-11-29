@@ -3,12 +3,12 @@
   "project_id": "cx-routing-gateway",
   "repo_id": "aiaijei-cx-routing-gateway",
   "task_id": "CXRG-NETWORK-POLICY-20261129",
-  "contract_revision": 5,
+  "contract_revision": 9,
   "contract_path": ".codex/codex-awg-task-contracts/CXRG-NETWORK-POLICY-20261129.json",
   "archive_contract_path": "docs/tasks/network-policy-2026-11-29-contract.json",
   "project": "Cx-Routing Gateway",
   "repository": "AiaiJei/Cx-Routing-Gateway",
-  "state": "active",
+  "state": "completed",
   "branch": "codex/network-policy-20261129",
   "worktree_directory": ".tmp/worktrees",
   "worktree": ".tmp/worktrees/network-policy-20261129",
@@ -20,43 +20,46 @@
     ".codex/codex-awg-task-contracts/CXRG-NETWORK-POLICY-20261129.json",
     ".tmp/worktrees/network-policy-20261129",
     ".tmp/worktrees/network-policy-20261129/**",
-    "apps/desktop/electron/main.cjs",
-    "apps/desktop/electron/upstream-test-ipc.cjs",
     "apps/desktop/electron/codex-config-service.cjs",
-    "apps/desktop/src/components/CodexStatusPanel.tsx",
+    "apps/desktop/electron/control-api-errors.cjs",
+    "apps/desktop/electron/main.cjs",
+    "apps/desktop/electron/runtime-supervisor.cjs",
+    "apps/desktop/electron/system-network-transport.mjs",
+    "apps/desktop/electron/upstream-test-ipc.cjs",
+    "apps/desktop/src/components/CodexDirectPanel.tsx",
     "apps/desktop/src/components/CodexStatusPanel.test.tsx",
-    "apps/desktop/src/data/workspace-client.ts",
+    "apps/desktop/src/components/CodexStatusPanel.tsx",
+    "apps/desktop/src/components/CodexTabs.tsx",
+    "apps/desktop/src/data/fixtures.ts",
     "apps/desktop/src/data/workspace-client.test.ts",
+    "apps/desktop/src/data/workspace-client.ts",
     "apps/desktop/src/domain/codex-management.ts",
     "apps/desktop/src/domain/types.ts",
-    "apps/desktop/src/pages/UpstreamsPage.tsx",
-    "apps/desktop/src/pages/UpstreamsPage.test.tsx",
-    "apps/desktop/src/pages/LogsPage.tsx",
+    "apps/desktop/src/pages/CodexPage.test.tsx",
     "apps/desktop/src/pages/LogsPage.test.tsx",
-    "apps/desktop/src/pages/SettingsPage.tsx",
+    "apps/desktop/src/pages/LogsPage.tsx",
     "apps/desktop/src/pages/SettingsPage.test.tsx",
-    "packages/shared/src/config-store.mjs",
-    "packages/shared/src/destination-policy.mjs",
-    "services/local-control/src/server.mjs",
-    "tests/runtime/config-store.test.mjs",
-    "tests/runtime/control-server.test.mjs",
-    "tests/runtime/destination-policy.test.mjs",
-    "tests/runtime/upstream-test-ipc.test.mjs",
+    "apps/desktop/src/pages/SettingsPage.tsx",
+    "apps/desktop/src/pages/UpstreamsPage.test.tsx",
+    "apps/desktop/src/pages/UpstreamsPage.tsx",
+    "docs/tasks/evidence/network-policy-2026-11-29/**",
     "docs/tasks/network-policy-2026-11-29-contract.json",
     "docs/tasks/network-policy-2026-11-29-plan.md",
-    "docs/tasks/evidence/network-policy-2026-11-29/**",
-    "apps/desktop/electron/control-api-errors.cjs",
-    "tests/runtime/control-api-errors.test.mjs",
-    "tests/runtime/codex-config.test.mjs",
-    "apps/desktop/src/data/fixtures.ts",
-    "apps/desktop/electron/runtime-supervisor.cjs",
+    "packages/shared/src/config-store.mjs",
+    "packages/shared/src/destination-policy.mjs",
     "packages/shared/src/system-proxy-policy.mjs",
     "services/gateway/src/server.mjs",
-    "tests/runtime/system-proxy-policy.test.mjs",
-    "tests/runtime/system-network-transport.test.mjs",
+    "services/local-control/src/server.mjs",
+    "tests/runtime/codex-config.test.mjs",
+    "tests/runtime/config-store.test.mjs",
+    "tests/runtime/control-api-errors.test.mjs",
+    "tests/runtime/control-server.test.mjs",
+    "tests/runtime/destination-policy.test.mjs",
     "tests/runtime/gateway-server.test.mjs",
+    "tests/runtime/system-network-transport.test.mjs",
     "tests/runtime/system-proxy-electron-smoke.cjs",
-    "apps/desktop/electron/system-network-transport.mjs"
+    "tests/runtime/system-proxy-policy.test.mjs",
+    "tests/runtime/upstream-test-ipc.test.mjs"
   ],
   "allowed_external_paths": [],
   "authorization": {
@@ -88,19 +91,27 @@
     "Do not report a previous successful upstream check as current success after a later failed check.",
     "In the Desktop runtime, follow the current Electron/Chromium system proxy and PAC/WPAD decision per upstream URL; do not modify the host proxy, DNS, routes, VPN, or TUN settings.",
     "When the system resolver selects DIRECT, retain the existing approved-address-pinned Node transport. When it selects a proxy, use Electron net with redirects disabled; honor system/PAC fallback rules and never add an application-level direct fallback.",
-    "Proxy-routed requests are prevalidated using the local destination policy, but a proxy may resolve the upstream hostname independently; record this as an explicit trust boundary."
+    "Before any upstream request, apply the existing local destination validation. A PAC rule that explicitly allows DIRECT fallback is honored by Electron/Chromium and may independently resolve the hostname; that fallback is not pinned to the local preflight IP and is part of the trusted system-proxy policy.",
+    "Automatic recovery checks remain transport-only: a proxy route probes proxy TCP/TLS connectivity and never sends a model/API request. A successful proxy socket does not prove the upstream API is healthy.",
+    "System proxy/PAC route resolution has a 15-second cap even when the upstream response-header budget is longer; actual provider response headers retain the existing request deadline."
   ],
   "acceptance_criteria": [
     "Focused regressions cover system DNS/proxy-assigned 198.18/15 addresses without substituting public DNS, and bounded fallback across multiple approved addresses.",
     "Upstream connection results preserve safe error categories and latest-check state; failed attempts do not appear as currently connected while last successful models remain clearly historical.",
     "Codex status labels file snapshot/read time truthfully and does not claim the running client has reloaded the file.",
     "Request-log clear handles transient Windows file contention with bounded retry where safe and returns an actionable, sanitized error category for persistent storage failures instead of a generic status-only message.",
-    "Settings displays the active system-following network policy and states that Gateway does not force a proxy, direct route, or alternate DNS.",
+    "Settings accurately says Desktop follows Windows system proxy/PAC plus system DNS and routes/TUN; Gateway does not modify those system settings.",
     "Relevant runtime and Desktop tests plus Desktop production build pass; no real provider/model calls and no live user data mutations are performed.",
     "Dedicated PR contains only this task; it remains unmerged and unpublished.",
     "Electron Desktop upstream model checks and routed model requests consult the per-URL system proxy decision; proxy/PAC/WPAD routes use Electron net, while DIRECT keeps approved-address pinning.",
     "System proxy failures are surfaced as safe proxy errors; redirects are rejected; no custom proxy credentials, host proxy changes, or hidden direct fallback are introduced.",
-    "A local Electron-session/loopback proxy test proves the proxied request reaches the local proxy and does not directly reach the upstream fixture."
+    "A local Electron-session/loopback proxy test proves the proxied request reaches the local proxy and does not directly reach the upstream fixture.",
+    "Codex mode and profile badges identify the selection in the last-read file and do not claim live activation.",
+    "The Electron PAC smoke covers proxy-only, PAC-authorized DIRECT fallback, and direct routing without external targets; PAC-authorized fallback is documented as a system policy trust boundary.",
+    "Gateway DNS preflight and proxy resolution are bounded by the existing request deadline and cancellation; Local Control destination validation and credential lookup are bounded by the configured upstream-check deadline.",
+    "Codex tabs and profile badges label state from the most recently read file as configured/selected, not as proof the running process activated it.",
+    "Post-cooldown recovery checks the selected proxy transport without making model/API requests; proxy-only failure stays on backup, while PAC-authorized DIRECT fallback is honored.",
+    "Stalled Electron system proxy/PAC resolution fails within 15 seconds, independent of the longer provider response-header budget."
   ],
   "verification_plan": [
     "Capture baseline focused tests before edits.",
@@ -109,7 +120,10 @@
     "Run complete runtime tests, complete Desktop tests, TypeScript/production build, diff/whitespace checks and review security-sensitive error outputs for secrets/path leakage.",
     "Run isolated local UI/runtime checks only with fixtures and loopback services; record external provider calls and Owner acceptance as NOT_RUN.",
     "Commit, push and open a dedicated PR against master; do not merge or release.",
-    "Test proxy decision parsing, DIRECT preservation, proxy error and timeout mapping, and a loopback proxy using an isolated Electron session; never edit global proxy settings or call a real provider."
+    "Test proxy decision parsing, DIRECT preservation, proxy error and timeout mapping, and a loopback proxy using an isolated Electron session; never edit global proxy settings or call a real provider.",
+    "Add deadline and cancellation tests for stalled DNS, proxy resolution, and Gateway request disconnect. Keep automatic recovery transport-only through a proxy socket or via the approved direct path.",
+    "Verify post-cooldown proxy recovery with local socket checks only; assert no model/API request is emitted by the health check.",
+    "Test a stalled PAC lookup under a long header deadline and verify it returns at the bounded proxy-resolution timeout."
   ],
   "roles": {
     "implementation": "Current agent",
@@ -118,9 +132,9 @@
   },
   "rollback": "Revert only this task branch/PR commits or close this PR. Preserve master, PR #30 and its worktree, all existing untracked artifacts, user runtime data/configuration, credentials, proxy/DNS/network settings and running applications.",
   "status": {
-    "implementation": "IN_PROGRESS",
-    "verification": "NOT_RUN",
-    "independent_review": "NOT_RUN",
+    "implementation": "PASS",
+    "verification": "PASS",
+    "independent_review": "PASS",
     "owner_acceptance": "PENDING_PR_REVIEW"
   },
   "revision_history": [
@@ -143,18 +157,38 @@
       "date": "2026-11-29",
       "reason": "Owner clarified that default behavior must also follow the existing Windows system proxy/PAC after reporting that CC Witch reaches the same upstream. Reopen the task and add a scoped Electron system-network transport for upstream tests and routed requests.",
       "revision": 5
+    },
+    {
+      "revision": 6,
+      "date": "2026-11-29",
+      "reason": "Attachment 2 recheck found adjacent Codex tab and profile badges still claiming active runtime state from a disk snapshot. Align those badges with the existing snapshot distinction."
+    },
+    {
+      "date": "2026-11-29",
+      "revision": 7,
+      "reason": "Independent review identified PAC-authorized DIRECT fallback DNS semantics and request preflight deadline gaps; attachment 2 also showed adjacent Codex status badges still claiming live activation. Owner requirement to follow local PAC is honored with the route trust boundary made explicit, and deadline/status work is added."
+    },
+    {
+      "reason": "Keep automatic failback transport-only per Owner preference: probe system proxy TCP/TLS or approved direct addresses instead of issuing a model/API request.",
+      "revision": 8,
+      "date": "2026-11-29"
+    },
+    {
+      "revision": 9,
+      "date": "2026-11-29",
+      "reason": "Bound system proxy/PAC resolution separately to 15 seconds while preserving the existing long provider response-header budget; smoke an actual top-level Electron DIRECT request."
     }
   ],
-  "verification_summary": "Revision 4 baseline: Runtime 543/543, Desktop 369/369 and production build passed. Revision 5 system proxy/PAC implementation and verification are in progress; provider calls and live network-setting mutations remain NOT_RUN.",
+  "verification_summary": "Runtime 562/562, Desktop 370/370, production build, Windows unpacked app startup and isolated Electron PAC smoke: PASS. No real provider requests, no changes to host networking or live data.",
   "pull_request": {
     "number": 31,
     "url": "https://github.com/AiaiJei/Cx-Routing-Gateway/pull/31",
     "base": "master",
     "head_branch": "codex/network-policy-20261129",
     "state": "OPEN",
-    "mergeable": "CLEAN",
+    "mergeable": "CHECK_GITHUB",
     "merged": false,
     "released": false,
-    "implementation_commit": "e7f84e8556cc07ed53a94f899007ccfeabe1490b"
+    "implementation_commit": "Tracked by the PR branch head; e7f84e8 was the initial implementation."
   }
 }

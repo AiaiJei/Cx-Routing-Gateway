@@ -234,7 +234,7 @@ it("explains that Gateway network requests follow the operating system by defaul
   try {
     render(<SettingsPage />);
     expect(await screen.findByLabelText("网络请求策略")).toHaveValue("跟随本机网络（默认）");
-    expect(screen.getByText(/跟随系统 DNS 与当前路由（含 VPN\/TUN）/)).toHaveTextContent("不读取或覆盖 WinINET/WinHTTP 显式代理");
+    expect(screen.getByText(/跟随系统代理（含 PAC）/)).toHaveTextContent("Gateway 不会改动这些系统设置");
   } finally {
     for (const key of Object.keys(defaultWorkspaceClient)) if (!(key in original)) delete (defaultWorkspaceClient as any)[key];
     Object.assign(defaultWorkspaceClient, original);

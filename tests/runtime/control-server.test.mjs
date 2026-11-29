@@ -669,3 +669,72 @@ test('upstream candidate retries consume one shared timeout budget', async t => 
   assert.deepEqual(result.body.models, ['fixture-model']);
   assert.ok(nextTimeout > 0 && nextTimeout < totalBudgetMs - 40, `expected remaining budget, got ${nextTimeout}`);
 });
+
+test('Desktop discovery follows a system proxy decision and never falls back after a proxy error', async t => {
+  const direct = http.createServer((_req, res) => { directHits++; res.end('{"data":[{"id":"direct-model"}]}'); });
+  let directHits = 0;
+  await new Promise(resolve => direct.listen(0, '127.0.0.1', resolve));
+  t.after(() => direct.close());
+  const upstreamUrl = 'http://127.0.0.1:' + direct.address().port;
+  let mode = 'proxy', requested = 0;
+  const { base, store } = await controlFixture(t, 'cxrg-system-discovery-', {
+    systemNetworkTransport: {
+      async resolveRoute(url) {
+        assert.equal(url, upstreamUrl + '/v1/models');
+        if (mode === 'resolve-failure') throw Object.assign(new Error('private proxy detail'), { code: 'system_proxy_resolution_failed' });
+        return { type: mode === 'direct' ? 'direct' : 'proxy' };
+      },
+      async request(url, { method }) {
+        assert.equal(url, upstreamUrl + '/v1/models');
+        assert.equal(method, 'GET');
+        requested++;
+        if (mode === 'failure') throw Object.assign(new Error('private proxy detail'), { code: 'proxy_connection_failed' });
+        return Response.json({ data: [{ id: 'proxy-model' }] });
+      },
+    },
+  });
+  await store.update(config => ({ ...config, upstreams: [{ id: 'system', baseUrl: upstreamUrl, protocol: 'Chat', trustedPrivateNetwork: true, approvedAddresses: ['127.0.0.1'] }] }));
+  const check = () => jsonRequest(base + '/v1/control/upstreams/system/test', { method: 'POST' });
+  assert.deepEqual((await check()).body.models, ['proxy-model']);
+  mode = 'failure';
+  assert.deepEqual((await check()).body, { ok: false, error: 'proxy_connection_failed' });
+  mode = 'resolve-failure';
+  assert.deepEqual((await check()).body, { ok: false, error: 'system_proxy_resolution_failed' });
+  assert.equal((await store.read()).upstreams[0].lastCheck.errorCode, 'system_proxy_resolution_failed');
+  assert.equal(requested, 2);
+  assert.equal(directHits, 0);
+  mode = 'direct';
+  assert.deepEqual((await check()).body.models, ['direct-model']);
+  assert.equal(directHits, 1);
+});
+
+test('bounds destination DNS and credential lookup within one model discovery deadline', async t => {
+  for (const stalledStage of ['dns', 'credential']) {
+    const upstream = http.createServer((_req, res) => {
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ data: [{ id: 'deadline-model' }] }));
+    });
+    await new Promise(resolve => upstream.listen(0, '127.0.0.1', resolve));
+    t.after(() => upstream.close());
+    const port = upstream.address().port;
+    const { base, store, vault } = await controlFixture(t, 'cxrg-total-deadline-' + stalledStage + '-', {
+      upstreamTestTimeoutMs: 50,
+      dnsLookup: async () => {
+        if (stalledStage === 'dns') await new Promise(resolve => setTimeout(resolve, 1000));
+        return [{ address: '127.0.0.1', family: 4 }];
+      },
+    });
+    if (stalledStage === 'credential') vault.get = async () => new Promise(resolve => setTimeout(() => resolve('test-secret'), 1000));
+    await store.update(config => ({ ...config, upstreams: [{
+      id: 'deadline', baseUrl: 'http://127.0.0.1:' + port, protocol: 'Chat',
+      trustedPrivateNetwork: true, approvedAddresses: ['127.0.0.1'],
+      ...(stalledStage === 'credential' ? { credentialRef: 'slow-secret' } : {}),
+      enabled: true, models: [],
+    }] }));
+    const started = performance.now();
+    const result = await jsonRequest(base + '/v1/control/upstreams/deadline/test', { method: 'POST' });
+    assert.equal(result.response.status, 502);
+    assert.deepEqual(result.body, { ok: false, error: 'timeout' });
+    assert.ok(performance.now() - started < 700, stalledStage + ' exceeded the single upstream test budget');
+  }
+});
