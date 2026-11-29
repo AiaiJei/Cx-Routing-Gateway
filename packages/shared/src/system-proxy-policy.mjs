@@ -39,4 +39,3 @@ export function resolveSystemProxyRoute(proxyRules) {
   const fallback = candidates.at(-1).type === 'direct' ? 'direct' : undefined;
   return { type: 'proxy', proxies, ...(fallback ? { fallback } : {}) };
 }
-

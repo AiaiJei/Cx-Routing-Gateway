@@ -95,8 +95,3 @@ test('rejects invalid timeout, caller abort, proxy errors, and redirects with sa
   const redirectFixture = fixture({ statusCode: 302, headers: { location: 'https://other.example/' } });
   await assert.rejects(createSystemNetworkTransport(redirectFixture).request('https://api.example', { timeoutMs: 5000 }), { code: 'redirect_rejected' });
 });
-
-
-
-
-

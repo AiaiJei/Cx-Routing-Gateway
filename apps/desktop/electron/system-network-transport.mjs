@@ -144,4 +144,3 @@ export function createSystemNetworkTransport({ session, net }) {
 
   return { resolveRoute, request };
 }
-
