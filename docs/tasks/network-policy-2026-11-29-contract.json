@@ -133,10 +133,10 @@
     "url": "https://github.com/AiaiJei/Cx-Routing-Gateway/pull/31",
     "base": "master",
     "head_branch": "codex/network-policy-20261129",
-    "head_commit": "e7f84e8556cc07ed53a94f899007ccfeabe1490b",
     "state": "OPEN",
     "mergeable": "CLEAN",
     "merged": false,
-    "released": false
+    "released": false,
+    "implementation_commit": "e7f84e8556cc07ed53a94f899007ccfeabe1490b"
   }
 }

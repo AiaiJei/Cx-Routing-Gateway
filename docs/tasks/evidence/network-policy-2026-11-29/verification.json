@@ -55,7 +55,6 @@
   "integration": {
     "branch": "codex/network-policy-20261129",
     "base": "master@c7d1e73933891b1cc84af2cd9af25e74a394524d",
-    "commit": "e7f84e8556cc07ed53a94f899007ccfeabe1490b",
     "pull_request": {
       "number": 31,
       "url": "https://github.com/AiaiJei/Cx-Routing-Gateway/pull/31",
@@ -63,6 +62,7 @@
       "mergeable": "CLEAN"
     },
     "merged": false,
-    "released": false
+    "released": false,
+    "implementation_commit": "e7f84e8556cc07ed53a94f899007ccfeabe1490b"
   }
 }
