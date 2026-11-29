@@ -121,6 +121,6 @@ System proxy/PAC resolution itself is capped at 15 seconds, independent of the e
 - [x] 在新的工作树临时输出目录构建 Windows x64 unpacked app 和 Portable；运行 node scripts/verify-release.mjs <输出目录> --local-test --write、node scripts/smoke-packaged.mjs <unpacked exe> 与 node scripts/smoke-portable.mjs <Portable exe>。只用本机 loopback smoke，不访问真实 Provider。
 - [x] 仅复制 Portable、local-test manifest、隔离启动器和 README 到新 Desktop 目录，不覆盖任何文件；核对构建件与桌面副本 SHA-256 一致。
 - [x] 再次核对旧 Desktop 1.1.15 与既有测试目录哈希未变，核对 PR #31 仍 OPEN 且未合并；记录 Owner 实际上游验证为 NOT_RUN。
-- [ ] 所有本地验收通过后，仅按既有授权更新并推送 PR #31；不合并、不发 GitHub/正式版。
+- [x] 所有本地验收通过后，仅按既有授权更新并推送 PR #31；不合并、不发 GitHub/正式版。
 
 失败回退：停止交付未通过验证的版本；保留新目录和已有文件，不删除数据或产物。仅在 Owner 另行要求时撤回本 revision 源码变更。

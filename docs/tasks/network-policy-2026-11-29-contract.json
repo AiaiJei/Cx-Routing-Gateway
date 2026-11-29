@@ -8,7 +8,7 @@
   "archive_contract_path": "docs/tasks/network-policy-2026-11-29-contract.json",
   "project": "Cx-Routing Gateway",
   "repository": "AiaiJei/Cx-Routing-Gateway",
-  "state": "active",
+  "state": "completed",
   "branch": "codex/network-policy-20261129",
   "worktree_directory": ".tmp/worktrees",
   "worktree": ".tmp/worktrees/network-policy-20261129",
@@ -202,7 +202,7 @@
       "reason": "Owner authorized a one-step bump to 1.1.16 and a local-only isolated Windows Desktop test build while preserving all existing user data and Desktop artifacts; no merge or GitHub/official release."
     }
   ],
-  "verification_summary": "Revision 9 network-policy code remains previously verified. Revision 10: version 1.1.16 is consistent; Runtime 562/562, Desktop 370/370, Desktop production build, Windows x64 unpacked and Portable build, local-test manifest, unpacked version smoke, and isolated Portable loopback smokes passed. Desktop Portable SHA-256 matches the build artifact; seven pre-existing Desktop delivery files remain byte-identical. Unsigned local-only build. Real provider requests and Owner live-network acceptance are NOT_RUN; PR update is pending.",
+  "verification_summary": "Revision 9 network-policy implementation remains previously verified. Revision 10 completed: Cx-Routing Gateway 1.1.16 is consistent across package/lock/builder/tests; Runtime 562/562, Desktop 370/370 and production build passed; Windows x64 unpacked and Portable builds passed; local-test manifest passed; unpacked version smoke and isolated Portable loopback smokes passed. Delivered Desktop Portable SHA-256: ff4c551c929a6eba4b8732511f88b7088791a3068c6897903e93b27606547dda; copied hash matches build. Seven pre-existing Desktop delivery files remain byte-identical. Unsigned local-only artifact. PR #31 updated at 58c46170724391c571fa4031685fccfeb53ba6d9; state OPEN, unmerged. Devin Review reported pass but explicitly skipped full review due expired trial/no credits, so independent_review is NOT_RUN. Real provider/model calls and Owner live-network acceptance remain NOT_RUN.",
   "pull_request": {
     "number": 31,
     "url": "https://github.com/AiaiJei/Cx-Routing-Gateway/pull/31",
@@ -212,6 +212,6 @@
     "mergeable": "MERGEABLE",
     "merged": false,
     "released": false,
-    "implementation_commit": "58e7dbe3ce0e764e3cc93e0cd84d2424167c71c3"
+    "implementation_commit": "58c46170724391c571fa4031685fccfeb53ba6d9"
   }
 }
