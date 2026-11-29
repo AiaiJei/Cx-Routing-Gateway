@@ -3,7 +3,7 @@
   "project_id": "cx-routing-gateway",
   "repo_id": "aiaijei-cx-routing-gateway",
   "task_id": "CXRG-DESKTOP2-OVERVIEW",
-  "contract_revision": 2,
+  "contract_revision": 3,
   "contract_path": ".codex/codex-awg-task-contracts/CXRG-DESKTOP2-OVERVIEW.json",
   "archive_contract_path": "docs/tasks/desktop2-overview-contract.json",
   "project": "Cx-Routing Gateway",
@@ -50,9 +50,17 @@
     "apps/desktop/src/pages/CodexPage.test.tsx",
     "apps/desktop/src/pages/SettingsPage.tsx",
     "apps/desktop/src/pages/SettingsPage.test.tsx",
-    "apps/desktop/src/styles/desktop2-routes.css"
+    "apps/desktop/src/styles/desktop2-routes.css",
+    "apps/desktop/package.json",
+    "apps/desktop/package-lock.json",
+    "apps/desktop/electron-builder.yml",
+    "scripts/verify-release.mjs",
+    "tests/runtime/release-manifest.test.mjs",
+    "apps/desktop/release/desktop2-test-1.1.16/**"
   ],
-  "allowed_external_paths": [],
+  "allowed_external_paths": [
+    "C:/Users/20142/Desktop/Cx-Routing Gateway Desktop 2.0 Test 1.1.16/**"
+  ],
   "authorization": {
     "implementation": true,
     "evidence_append": true,
@@ -66,13 +74,13 @@
     "merge": false,
     "release": false,
     "github_release": false,
-    "version_bump": false,
-    "local_desktop_test_release": false,
+    "version_bump": true,
+    "local_desktop_test_release": true,
     "local_desktop_official_release": false,
     "sync_main_worktree": false,
     "delete": false
   },
-  "authorization_source": "Owner requested a dedicated PR, required visual approval before creating the implementation contract and PR, confirmed the polished overview direction, and explicitly instructed: 确认，执行。 This authorizes the approved overview implementation, isolated repository-local worktree, scoped tests/build/browser validation, independent review, commit/push and a dedicated PR. It does not authorize merging, publishing, version bumps, portable packaging, replacing running Desktop processes or modifying user data. Owner later approved extending the same Desktop 2.0 work to the remaining six routes in the current chat (2026-11-29: 同意；), with the visual direction and constraints shown in this revision.",
+  "authorization_source": "Owner requested a dedicated PR, required visual approval before creating the implementation contract and PR, confirmed the polished overview direction, and explicitly instructed: 确认，执行。 This authorizes the approved overview implementation, isolated repository-local worktree, scoped tests/build/browser validation, independent review, commit/push and a dedicated PR. It does not authorize merging, publishing, version bumps, portable packaging, replacing running Desktop processes or modifying user data. Owner later approved extending the same Desktop 2.0 work to the remaining six routes in the current chat (2026-11-29: 同意；), with the visual direction and constraints shown in this revision. Owner explicitly requested on 2026-11-29: 保留数据，版本号递增1.发布测试版到本地桌面； authorize bumping Desktop version 1.1.15 to 1.1.16, local Windows x64 Portable build/package verification, isolated smoke, and copying a separately named test package and launcher into the new Desktop directory C:\\Users\\20142\\Desktop\\Cx-Routing Gateway Desktop 2.0 Test 1.1.16. Preserve all prior files, profiles, user data, credentials, keys, and running processes; never copy existing user data into the test profile. No installer, merge, GitHub release, production release, deletion, or main-worktree sync.",
   "design_gate": {
     "status": "APPROVED_BY_OWNER",
     "artifact": "desktop-2.0-polished.jpg",
@@ -94,7 +102,11 @@
     "Dedicated PR contains only this batch and its contract/plan/evidence; no merge or release.",
     "All six remaining routes (Upstreams, Routes, Credentials, Logs, Codex, Settings) receive route-specific Desktop 2.0 layout and typography while preserving existing actions, validation, states and data semantics.",
     "The original sidebar, navigation groups/icons/order, breadcrumb shell, live/fixture labeling, credential masking and protocol meanings remain unchanged.",
-    "All six routes render without horizontal overflow or clipped controls at 1600, 1440, 1024 and 390px; loading, empty, success and failure states remain legible."
+    "All six routes render without horizontal overflow or clipped controls at 1600, 1440, 1024 and 390px; loading, empty, success and failure states remain legible.",
+    "Desktop package/product/lock/build versions are consistently 1.1.16, incremented once from 1.1.15.",
+    "A separately named Windows x64 Portable local test release is built and packaged in the new Desktop test folder without overwriting existing Desktop files.",
+    "Portable artifact and unpacked runtime are SHA-256 verified; isolated smoke uses temporary userData/CODEX_HOME and random ports, then stops only its own process and cleans only its own temporary data.",
+    "Existing formal/test packages, user data, credentials, processes and PR #30 remain untouched; no installer, merge or GitHub release."
   ],
   "verification_plan": [
     "Run baseline focused Overview tests before product changes.",
@@ -103,14 +115,18 @@
     "Inspect actual built frontend at 1600/1440/1024 widths plus a narrow view, compare the unchanged sidebar with source baseline and the approved reference.",
     "Obtain an independent read-only review, address findings, inspect diff/whitespace, commit/push and open a dedicated PR.",
     "Run existing focused tests for UpstreamsPage, RoutesPage, CredentialsPage, LogsPage, CodexPage and SettingsPage; then full Desktop tests and production build.",
-    "Inspect real browser renders for all six routes at 1600, 1440, 1024 and 390px, exercise representative existing controls, and record screenshots plus console/overflow results."
+    "Inspect real browser renders for all six routes at 1600, 1440, 1024 and 390px, exercise representative existing controls, and record screenshots plus console/overflow results.",
+    "Capture the existing 1.1.15 Desktop Portable hash, target-directory nonexistence and matching process IDs before building.",
+    "Run focused release manifest tests red/green, full Desktop/runtime tests and build.",
+    "Package x64 Portable and unpacked x64 only into apps/desktop/release/desktop2-test-1.1.16; verify the local-test manifest and packaged smoke.",
+    "Copy only the verified Portable and isolated test launcher/README into the newly named Desktop directory; verify source/copy SHA-256, run portable smoke with temporary profile and ports, then recheck preserved-file hashes and process IDs."
   ],
   "roles": {
     "implementation": "Current agent integrates the approved overview and verifies evidence.",
     "review": "Independent reviewer subagent performs read-only diff/data-safety/regression review.",
     "owner": "Approves final product acceptance and any later merge/release."
   },
-  "rollback": "Revert only task commits or close this PR. Preserve master, all other worktrees/PRs, pre-existing untracked files, running applications and user data.",
+  "rollback": "Do not overwrite or delete any old data. If the new test directory is not usable, leave prior packages and profiles intact and report the new folder as unusable; remove only this task-created files from the dedicated 1.1.16 folder or release output if explicitly requested. Never touch formal userData, credentials or unrelated process IDs.",
   "status": {
     "implementation": "PASS",
     "verification": "PASS",
@@ -120,17 +136,30 @@
     "browser_layout": "PASS",
     "awg_scope_check": "NOT_RUN",
     "live_runtime": "NOT_RUN",
-    "draft_pull_request": 30
+    "draft_pull_request": 30,
+    "version_bump": "PASS (1.1.15 to 1.1.16)",
+    "local_desktop_test_release": "PASS",
+    "live_owner_acceptance": "NOT_RUN",
+    "release_manifest": "PASS",
+    "packaged_version_smoke": "PASS",
+    "portable_health_smoke": "PASS",
+    "data_preservation": "PASS",
+    "live_provider_acceptance": "NOT_RUN"
   },
   "revision_history": [
     {
       "revision": 2,
       "date": "2026-11-29",
       "reason": "Owner approved extending the approved Desktop 2.0 overview batch to the remaining six routes (Upstreams, Routes, Credentials, Logs, Codex, Settings) in the current chat on 2026-11-29. Preserve the approved sidebar, breadcrumb and visual direction; change presentation only, keep existing actions, data/API semantics and honest fixture/live states. Verify each route at 1600/1440/1024/390 widths, run Desktop tests/build and browser checks. Existing commit/push/dedicated-PR authorization continues; merge, release, version changes, packaging, deletion and Desktop data/process changes remain unauthorized."
+    },
+    {
+      "revision": 3,
+      "date": "2026-11-29",
+      "reason": "Owner approved a local Desktop 2.0 test release with preserved data and version increment. Scope the version/package metadata, version assertions and release verifier, isolated release output/evidence, and one newly named Desktop test directory. Expected version is 1.1.16 from current 1.1.15. Build only x64 Portable plus unpacked runtime for local tests; do not build/install an NSIS installer or replace the existing Cx-Routing Gateway Portable 1.1.15.exe. Use isolated temporary userData/CODEX_HOME and random loopback ports for smoke. Existing data and other packages/processes are preservation targets. No merge or GitHub release."
     }
   ],
   "acceptance_result": "PARTIAL",
-  "verification_evidence": "docs/tasks/evidence/desktop2-overview/route-pages-verification.json",
+  "verification_evidence": "docs/tasks/evidence/desktop2-overview/local-test-release-1.1.16/release-verification.json",
   "pull_request": {
     "number": 30,
     "url": "https://github.com/AiaiJei/Cx-Routing-Gateway/pull/30",
@@ -138,5 +167,14 @@
     "isDraft": true,
     "base": "master"
   },
-  "independent_review_evidence": "GitHub Devin Review status reported SUCCESS but description says \"Full review skipped: trial expired and no credits remaining\"; no review or comments were submitted. Treat as NOT_RUN."
+  "independent_review_evidence": "GitHub Devin Review status reported SUCCESS but description says \"Full review skipped: trial expired and no credits remaining\"; no review or comments were submitted. Treat as NOT_RUN.",
+  "local_test_release": {
+    "version": "1.1.16",
+    "desktop_path": "C:/Users/20142/Desktop/Cx-Routing Gateway Desktop 2.0 Test 1.1.16",
+    "portable": "Cx-Routing Gateway Portable 1.1.16.exe",
+    "unsigned": true,
+    "installer": "NOT_BUILT",
+    "github_release": "NOT_PUBLISHED",
+    "user_data_copied": false
+  }
 }

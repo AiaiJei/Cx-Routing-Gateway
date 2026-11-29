@@ -76,7 +76,19 @@ Every page gets its own hierarchy; do not add a repeated KPI-card row or decorat
 - [x] Self-review the complete diff against revision 2 scope and preserve the staged overview batch; separate independent review remains `NOT_RUN` in this execution.
 - [x] Run a whitespace check scoped to this task’s changed source and document files.
 - [x] Commit `0d42e8a` and push `codex/desktop2-overview`; open Draft PR #30 to `master`.
-- [x] No merge, release, version bump, package build, worktree deletion or running Desktop data/process change.
+- [x] No merge, GitHub release, official release, installer, worktree deletion or running Desktop data/process change.
+
+## Task 7: Owner-authorized local Desktop test release (contract revision 3)
+
+- [x] Capture the existing Desktop 1.1.15 Portable hash, new-directory absence and product-process baseline.
+- [x] Bump package/product/build metadata exactly once from 1.1.15 to 1.1.16; update release assertions first and verify expected red then green.
+- [x] Run Settings version tests (14/14), release manifest tests (3/3), full Desktop tests (374/374), runtime tests (531/531), and production build.
+- [x] Build only Windows x64 Portable and win-unpacked to `apps/desktop/release/desktop2-test-1.1.16`; verify all 11 expected manifest entries. No NSIS Setup installer was built.
+- [x] Smoke packaged executable version; smoke the Desktop Portable copy with temporary userData/CODEX_HOME and random ports. Both Local Control and Gateway returned healthy; temporary profile was cleaned and only the smoke-owned process was stopped.
+- [x] Copy Portable, isolated launcher, README, manifest and preservation baseline to `C:\Users\20142\Desktop\Cx-Routing Gateway Desktop 2.0 Test 1.1.16`. Source and Desktop copy SHA-256 match.
+- [x] Recheck existing 1.1.15 hash, new-folder contents and product process list after testing. Existing 1.1.15 hash is unchanged; no product process remains; no user data or credential was read or copied.
+
+Release evidence: `docs/tasks/evidence/desktop2-overview/local-test-release-1.1.16/`. The package is an unsigned local test Portable, not a GitHub release. Real Provider and Owner configuration acceptance remain `NOT_RUN`.
 
 Independent review is `NOT_RUN`: the GitHub `Devin Review` context reports that the full review was skipped because the trial expired and no credits remain. The PR remains a draft.
 

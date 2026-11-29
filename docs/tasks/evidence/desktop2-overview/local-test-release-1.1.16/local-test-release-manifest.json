@@ -1,0 +1,65 @@
+{
+  "product": "Cx-Routing Gateway",
+  "version": "1.1.16",
+  "packageVersion": "1.1.16",
+  "platform": "win32",
+  "generatedAt": "2026-11-29T08:50:43.142Z",
+  "signed": false,
+  "artifacts": [
+    {
+      "path": "win-unpacked/Cx-Routing Gateway.exe",
+      "bytes": 249906688,
+      "sha256": "18cd943167bb1470b7a16024def8beb06bf0838cb2155bc0b029f8e1b939250c"
+    },
+    {
+      "path": "win-unpacked/resources/app.asar",
+      "bytes": 14370529,
+      "sha256": "b4b16530d51f9cdc0dc19ae0faa9c4f3df652488bf4b182e415611a614c406be"
+    },
+    {
+      "path": "win-unpacked/resources/runtime/services/local-control/src/server.mjs",
+      "bytes": 22045,
+      "sha256": "a32ab6581cc21a9732900d6b652c8de97d3d5aebe2cc453a4940fafb3e65d288"
+    },
+    {
+      "path": "win-unpacked/resources/runtime/services/gateway/src/server.mjs",
+      "bytes": 46191,
+      "sha256": "d7c027b67c46ef68d69f3826aa0264e9a65cb932515dd20ee0ec6e12868d1581"
+    },
+    {
+      "path": "win-unpacked/resources/runtime/services/gateway/src/request-metrics.mjs",
+      "bytes": 10573,
+      "sha256": "5c9762126df7b57b2c942de0c1965cb260d5adc0515ba296379264ea2efaed80"
+    },
+    {
+      "path": "win-unpacked/resources/runtime/packages/shared/src/config-store.mjs",
+      "bytes": 5248,
+      "sha256": "36f85cf9ab52a9b6227923300076d797fd517d63709e5f95da89396e43dca420"
+    },
+    {
+      "path": "win-unpacked/resources/runtime/packages/shared/src/config-lock.mjs",
+      "bytes": 1303,
+      "sha256": "75d261da3857d31a9fce44fb8f380123c4057514da1318f13f98b5472de9c620"
+    },
+    {
+      "path": "win-unpacked/resources/runtime/packages/shared/src/destination-policy.mjs",
+      "bytes": 3313,
+      "sha256": "1f9883390032c7556a6dff619248a323b2e722d3632e8194feef535c1f8b04c4"
+    },
+    {
+      "path": "win-unpacked/resources/runtime/packages/shared/src/secret-vault.mjs",
+      "bytes": 2765,
+      "sha256": "fcc710c47148918701a62983acd7bdf571c81b9e9dbd61839c0f5a1a67f9d6be"
+    },
+    {
+      "path": "win-unpacked/resources/runtime/scripts/check-update.mjs",
+      "bytes": 7531,
+      "sha256": "f84052cd014d16d967173be9e9674ee1035e910a1ce4c1867817e8ef10fb75ce"
+    },
+    {
+      "path": "Cx-Routing Gateway Portable 1.1.16.exe",
+      "bytes": 115099883,
+      "sha256": "15e8eea031ad8bce870cd0c8619b4df5b79f0408ca44cc0d9f300ec8bf653d00"
+    }
+  ]
+}

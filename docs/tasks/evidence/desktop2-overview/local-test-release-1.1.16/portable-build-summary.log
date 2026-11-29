@@ -1,0 +1,3 @@
+Command (from apps/desktop): node -e "const { build, Platform, Arch } = require('electron-builder'); build({ targets: Platform.WINDOWS.createTarget(['portable', 'dir'], Arch.x64), config: { directories: { output: 'release/desktop2-test-1.1.16' } } })"
+Result: PASS. electron-builder 26.18.0 produced only the x64 Windows Portable artifact and win-unpacked directory. No Setup installer target was selected or produced. No code-signing certificate was configured; package is unsigned.
+Portable SHA-256: 15E8EEA031AD8BCE870CD0C8619B4DF5B79F0408CA44CC0D9F300EC8BF653D00

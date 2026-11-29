@@ -1,0 +1,11 @@
+✔ release manifest includes packaged runtime resources (243.5812ms)
+✔ release verifier rejects a missing runtime in an isolated package (49.5493ms)
+✔ local test manifest verifies the portable package without requiring an installer (67.6191ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 433.0933

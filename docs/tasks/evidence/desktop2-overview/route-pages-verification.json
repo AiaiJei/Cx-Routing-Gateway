@@ -215,5 +215,14 @@
     "submittedReviews": 0,
     "comments": 0
   },
-  "latestCommit": "3ca28d5d600986d3cc9f0b7e7fb3aadf215bf6f6"
+  "latestCommit": "3ca28d5d600986d3cc9f0b7e7fb3aadf215bf6f6",
+  "localTestRelease": {
+    "version": "1.1.16",
+    "path": "C:/Users/20142/Desktop/Cx-Routing Gateway Desktop 2.0 Test 1.1.16",
+    "portable": "Cx-Routing Gateway Portable 1.1.16.exe",
+    "sha256": "15e8eea031ad8bce870cd0c8619b4df5b79f0408ca44cc0d9f300ec8bf653d00",
+    "smoke": "PASS",
+    "dataPreservation": "PASS",
+    "evidence": "docs/tasks/evidence/desktop2-overview/local-test-release-1.1.16/release-verification.json"
+  }
 }
