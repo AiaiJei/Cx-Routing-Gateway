@@ -3,12 +3,12 @@
   "project_id": "cx-routing-gateway",
   "repo_id": "aiaijei-cx-routing-gateway",
   "task_id": "CXRG-NETWORK-POLICY-20261129",
-  "contract_revision": 4,
+  "contract_revision": 5,
   "contract_path": ".codex/codex-awg-task-contracts/CXRG-NETWORK-POLICY-20261129.json",
   "archive_contract_path": "docs/tasks/network-policy-2026-11-29-contract.json",
   "project": "Cx-Routing Gateway",
   "repository": "AiaiJei/Cx-Routing-Gateway",
-  "state": "completed",
+  "state": "active",
   "branch": "codex/network-policy-20261129",
   "worktree_directory": ".tmp/worktrees",
   "worktree": ".tmp/worktrees/network-policy-20261129",
@@ -48,7 +48,15 @@
     "apps/desktop/electron/control-api-errors.cjs",
     "tests/runtime/control-api-errors.test.mjs",
     "tests/runtime/codex-config.test.mjs",
-    "apps/desktop/src/data/fixtures.ts"
+    "apps/desktop/src/data/fixtures.ts",
+    "apps/desktop/electron/runtime-supervisor.cjs",
+    "packages/shared/src/system-proxy-policy.mjs",
+    "services/gateway/src/server.mjs",
+    "tests/runtime/system-proxy-policy.test.mjs",
+    "tests/runtime/system-network-transport.test.mjs",
+    "tests/runtime/gateway-server.test.mjs",
+    "tests/runtime/system-proxy-electron-smoke.cjs",
+    "apps/desktop/electron/system-network-transport.mjs"
   ],
   "allowed_external_paths": [],
   "authorization": {
@@ -70,7 +78,7 @@
     "sync_main_worktree": false,
     "delete": false
   },
-  "authorization_source": "Owner requested a dedicated PR for recurring Gateway instability, clarified that the default network strategy must follow the local operating-system network, and instructed to begin execution. Owner also added the request-log clearing HTTP 500 symptom to this task. Authorized: scoped implementation, local tests/build/smoke, commit/push and a dedicated PR. Not authorized: changing host networking/proxy/DNS, real provider/model calls, reading or changing live credentials/configuration data, merging, release/version changes, deleting files or modifying running Desktop/Gateway processes.",
+  "authorization_source": "Owner requested a dedicated PR for recurring Gateway instability, clarified that the default network strategy must follow the local operating-system network, and instructed to begin execution. Owner also added the request-log clearing HTTP 500 symptom to this task. Authorized: scoped implementation, local tests/build/smoke, commit/push and a dedicated PR. Not authorized: changing host networking/proxy/DNS, real provider/model calls, reading or changing live credentials/configuration data, merging, release/version changes, deleting files or modifying running Desktop/Gateway processes. Owner later clarified that the default network must also follow the existing Windows system proxy/PAC and cited CC Witch working against the same upstream; authorized revision 5 to implement this behavior in the isolated Gateway runtime without reading or changing host proxy settings.",
   "product_boundaries": [
     "Default outbound behavior follows the operating system resolver, routes, VPN/TUN and other active local network path; do not force direct connectivity, change DNS, or mutate proxy/network settings.",
     "Settings may show the effective system-network policy; do not add an unrequested alternate/manual proxy mode in this task.",
@@ -78,7 +86,9 @@
     "Distinguish Gateway-owned HTTP 502 from an upstream-origin HTTP status and from DNS/TCP/TLS/timeout failures.",
     "Codex page must distinguish the last-read configuration-file snapshot from proof of what a running Codex process has loaded.",
     "Do not report a previous successful upstream check as current success after a later failed check.",
-    "The system-following policy uses the operating-system DNS result and socket routing (including transparent VPN/TUN); it does not consume or change WinINET/WinHTTP explicit proxy settings. Do not imply that an explicit Windows proxy is applied."
+    "In the Desktop runtime, follow the current Electron/Chromium system proxy and PAC/WPAD decision per upstream URL; do not modify the host proxy, DNS, routes, VPN, or TUN settings.",
+    "When the system resolver selects DIRECT, retain the existing approved-address-pinned Node transport. When it selects a proxy, use Electron net with redirects disabled; honor system/PAC fallback rules and never add an application-level direct fallback.",
+    "Proxy-routed requests are prevalidated using the local destination policy, but a proxy may resolve the upstream hostname independently; record this as an explicit trust boundary."
   ],
   "acceptance_criteria": [
     "Focused regressions cover system DNS/proxy-assigned 198.18/15 addresses without substituting public DNS, and bounded fallback across multiple approved addresses.",
@@ -88,7 +98,9 @@
     "Settings displays the active system-following network policy and states that Gateway does not force a proxy, direct route, or alternate DNS.",
     "Relevant runtime and Desktop tests plus Desktop production build pass; no real provider/model calls and no live user data mutations are performed.",
     "Dedicated PR contains only this task; it remains unmerged and unpublished.",
-    "The Settings explanation clearly distinguishes OS DNS/routes/TUN from explicit WinINET/WinHTTP proxy settings; no custom proxy mode is offered in this task."
+    "Electron Desktop upstream model checks and routed model requests consult the per-URL system proxy decision; proxy/PAC/WPAD routes use Electron net, while DIRECT keeps approved-address pinning.",
+    "System proxy failures are surfaced as safe proxy errors; redirects are rejected; no custom proxy credentials, host proxy changes, or hidden direct fallback are introduced.",
+    "A local Electron-session/loopback proxy test proves the proxied request reaches the local proxy and does not directly reach the upstream fixture."
   ],
   "verification_plan": [
     "Capture baseline focused tests before edits.",
@@ -96,7 +108,8 @@
     "Implement the smallest responsible changes and rerun focused runtime/Desktop tests after each layer.",
     "Run complete runtime tests, complete Desktop tests, TypeScript/production build, diff/whitespace checks and review security-sensitive error outputs for secrets/path leakage.",
     "Run isolated local UI/runtime checks only with fixtures and loopback services; record external provider calls and Owner acceptance as NOT_RUN.",
-    "Commit, push and open a dedicated PR against master; do not merge or release."
+    "Commit, push and open a dedicated PR against master; do not merge or release.",
+    "Test proxy decision parsing, DIRECT preservation, proxy error and timeout mapping, and a loopback proxy using an isolated Electron session; never edit global proxy settings or call a real provider."
   ],
   "roles": {
     "implementation": "Current agent",
@@ -105,8 +118,8 @@
   },
   "rollback": "Revert only this task branch/PR commits or close this PR. Preserve master, PR #30 and its worktree, all existing untracked artifacts, user runtime data/configuration, credentials, proxy/DNS/network settings and running applications.",
   "status": {
-    "implementation": "PASS",
-    "verification": "PASS",
+    "implementation": "IN_PROGRESS",
+    "verification": "NOT_RUN",
     "independent_review": "NOT_RUN",
     "owner_acceptance": "PENDING_PR_REVIEW"
   },
@@ -125,9 +138,14 @@
       "revision": 4,
       "date": "2026-11-29",
       "reason": "Source review confirmed native Node sockets follow OS DNS/routes/TUN but do not consume WinINET/WinHTTP explicit proxy configuration; this limitation is now disclosed in Settings and the task contract."
+    },
+    {
+      "date": "2026-11-29",
+      "reason": "Owner clarified that default behavior must also follow the existing Windows system proxy/PAC after reporting that CC Witch reaches the same upstream. Reopen the task and add a scoped Electron system-network transport for upstream tests and routed requests.",
+      "revision": 5
     }
   ],
-  "verification_summary": "Runtime 543/543; Desktop 369/369; TypeScript/Vite production build PASS; isolated browser preview 1280x720 and 390x844. Provider calls and live data mutations NOT_RUN.",
+  "verification_summary": "Revision 4 baseline: Runtime 543/543, Desktop 369/369 and production build passed. Revision 5 system proxy/PAC implementation and verification are in progress; provider calls and live network-setting mutations remain NOT_RUN.",
   "pull_request": {
     "number": 31,
     "url": "https://github.com/AiaiJei/Cx-Routing-Gateway/pull/31",

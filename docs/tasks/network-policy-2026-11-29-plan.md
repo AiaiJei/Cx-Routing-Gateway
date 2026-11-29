@@ -4,7 +4,7 @@
 
 ## 目标与设计边界
 
-修复上游检查和清日志的失败可诊断性，避免失败仍显示为当前成功，并让 Codex 配置页准确表达所读数据的范围。默认出站网络由操作系统决定：继续用系统解析器和系统路由（含 VPN/TUN），Gateway 不固定 DNS、不强制直连、不静默读取或覆盖代理设置。设置页显示当前策略为“跟随本机网络（默认）”，并明确该模式使用系统解析与路由（含 VPN/TUN），不读取或覆盖 WinINET/WinHTTP 显式代理。本任务不引入手动代理模式，避免未确认代理类型、认证和 DNS 语义前制造第二套网络路径。
+修复上游检查和清日志的失败可诊断性，避免失败仍显示为当前成功，并让 Codex 配置页准确表达所读数据的范围。默认出站网络跟随 Windows 当前系统代理/PAC、系统解析器、系统路由与 VPN/TUN；不修改主机网络设置，也不新增手动代理配置。Electron 会按每个上游 URL 解析系统代理：DIRECT 保留现有固定到已批准 IP 的 Node 请求，代理/PAC/WPAD 路径使用 Electron 原生网络层。代理可能自行解析上游域名，这是系统代理信任边界。
 
 上游连接只在已校验的系统 DNS 候选地址中进行有界重试；错误只返回安全类别、必要的 HTTP 状态和可执行提示，不输出密钥、授权头、响应正文或本机敏感路径。Codex 页面显示最近读取的配置文件快照及读取时间，不声称运行中的 Codex 已加载该快照。清日志遇到 Windows 短暂文件占用时有界重试；永久失败返回脱敏且具体的存储类别。
 
@@ -23,7 +23,7 @@
 
 ## 验收边界
 
-1. 默认策略是操作系统当前 DNS、路由和透明隧道；没有替换 DNS、网络设置或强制直连。
+1. 默认策略遵循 Windows 当前系统代理/PAC、系统 DNS、路由和透明隧道；不替换 DNS，也不修改主机网络设置。
 2. 候选地址按单次总时限尝试；网络层失败可尝试下一个已批准地址，不能因收到确定的上游 HTTP 认证/业务错误而隐式重放。
 3. 上游最近一次失败不能呈现为当前“已连接”；最后一次成功模型可以保留，但必须标为历史/过期信息。
 4. 已知上游 HTTP 状态与 DNS、连接、TLS、超时、响应格式错误区分；错误信息无凭证、正文或绝对本机路径。
@@ -56,7 +56,7 @@
 ### 4. Codex 配置快照与设置说明
 
 - [x] 加 failing tests：状态包含文件读取时间；面板说明“磁盘最近读取内容”不证明 Codex 进程已重载。
-- [x] 验证设置数据有且仅有默认“跟随本机网络”说明，不呈现未实现的代理选择。
+- [x] 验证设置数据准确说明默认跟随系统代理/PAC、DNS、路由和 TUN，不呈现手动代理配置。
 - [x] 运行 Codex 面板、Settings 数据和页面聚焦测试，检查窄宽度文案换行。
 
 ### 5. 全量验证与交付
@@ -72,3 +72,34 @@
 - 日志清理属于写操作，只在 Owner 点击后发生；测试只用临时目录和内存注入，绝不清理真实日志。
 - 失败状态增加字段时兼容旧配置：旧记录只作为“状态未知/历史成功”，不得推断为刚刚可用。
 - 回退只撤销本分支提交或关闭 PR；保留其它 worktree、PR、运行时数据、配置和主机网络设置。
+
+### 6. 代理策略与 Electron 请求适配器（Owner 修订 5）
+
+**Files:** Create packages/shared/src/system-proxy-policy.mjs; create apps/desktop/electron/system-network-transport.mjs; create tests/runtime/system-proxy-policy.test.mjs; create tests/runtime/system-network-transport.test.mjs.
+
+**Interface:** resolveSystemProxyRoute(proxyRules) returns direct or proxy and throws code invalid_proxy_configuration for empty/unknown directives. createSystemNetworkTransport({session, net}) returns resolveRoute(url, timeoutMs) and request(url, {method, headers, body, timeoutMs, signal}); request returns a Web Response, uses the supplied Electron Session, rejects redirects, and does not send session cookies.
+
+- [ ] Write failing proxy-directive tests for DIRECT, PROXY, HTTPS, SOCKS4/5, ordered proxy fallback, and malformed rules.
+- [ ] Write failing transport tests for per-URL resolution, isolated Session use, request options/body, streamed response, timeout, abort, proxy error, and redirect rejection.
+- [ ] Implement the ESM policy helper and Electron net adapter; pass only sanitized error categories to callers.
+
+### 7. Runtime integration and truthful settings
+
+**Files:** Modify apps/desktop/electron/runtime-supervisor.cjs, services/local-control/src/server.mjs, services/gateway/src/server.mjs, apps/desktop/src/pages/SettingsPage.tsx, tests/runtime/control-server.test.mjs, tests/runtime/gateway-server.test.mjs, apps/desktop/src/pages/SettingsPage.test.tsx.
+
+**Interface:** Both service constructors accept optional systemNetworkTransport. When present, each resolves the route for the exact upstream URL. DIRECT invokes the existing approved-address-pinned Node transport. PROXY invokes systemNetworkTransport.request. A resolver/proxy error is returned as a safe proxy failure; the app never silently switches to direct. Without an Electron transport, Node CLI behavior remains unchanged.
+
+- [ ] Add failing service tests proving DIRECT retains the pinned address and proxy routing calls the system transport instead of Node direct.
+- [ ] Add tests proving proxy-resolution and proxy-connection failures are not retried as direct requests and remain distinguishable from upstream HTTP errors.
+- [ ] Initialize a separate in-memory Electron Session with system proxy mode and inject its transport into both upstream test and Gateway request services.
+- [ ] Keep destination validation before sending; preserve one overall timeout and cancellation; preserve Gateway response streaming; reject redirects.
+- [ ] Update Settings copy and test to say the Desktop runtime follows Windows system proxy/PAC plus system DNS/routes/TUN, without editing those host settings.
+
+### 8. Local proxy smoke, full verification and PR update
+
+**Files:** Create tests/runtime/system-proxy-electron-smoke.cjs; update docs/tasks/network-policy-2026-11-29-contract.json, this plan, and docs/tasks/evidence/network-policy-2026-11-29/**.
+
+- [ ] Run an Electron smoke against a loopback PAC server and loopback HTTP proxy using an isolated Session; assert the request arrives at the proxy and returns the fixture body without any external connection.
+- [ ] Run complete Runtime and Desktop tests, Desktop production build, whitespace checks, and an independent branch review.
+- [ ] Record that CC Witch is comparative user evidence only; original upstream 502 and original log-clear 500 remain unreproduced unless new evidence proves otherwise.
+- [ ] Update PR #31 and push the authorized task branch; do not merge or release.
