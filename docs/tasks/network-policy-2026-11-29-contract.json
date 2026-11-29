@@ -8,7 +8,7 @@
   "archive_contract_path": "docs/tasks/network-policy-2026-11-29-contract.json",
   "project": "Cx-Routing Gateway",
   "repository": "AiaiJei/Cx-Routing-Gateway",
-  "state": "active",
+  "state": "completed",
   "branch": "codex/network-policy-20261129",
   "worktree_directory": ".tmp/worktrees",
   "worktree": ".tmp/worktrees/network-policy-20261129",
@@ -108,7 +108,7 @@
     "implementation": "PASS",
     "verification": "PASS",
     "independent_review": "NOT_RUN",
-    "owner_acceptance": "PENDING"
+    "owner_acceptance": "PENDING_PR_REVIEW"
   },
   "revision_history": [
     {
@@ -127,5 +127,16 @@
       "reason": "Source review confirmed native Node sockets follow OS DNS/routes/TUN but do not consume WinINET/WinHTTP explicit proxy configuration; this limitation is now disclosed in Settings and the task contract."
     }
   ],
-  "verification_summary": "Runtime 543/543; Desktop 369/369; TypeScript/Vite production build PASS; isolated browser preview 1280x720 and 390x844. Provider calls and live data mutations NOT_RUN."
+  "verification_summary": "Runtime 543/543; Desktop 369/369; TypeScript/Vite production build PASS; isolated browser preview 1280x720 and 390x844. Provider calls and live data mutations NOT_RUN.",
+  "pull_request": {
+    "number": 31,
+    "url": "https://github.com/AiaiJei/Cx-Routing-Gateway/pull/31",
+    "base": "master",
+    "head_branch": "codex/network-policy-20261129",
+    "head_commit": "e7f84e8556cc07ed53a94f899007ccfeabe1490b",
+    "state": "OPEN",
+    "mergeable": "CLEAN",
+    "merged": false,
+    "released": false
+  }
 }

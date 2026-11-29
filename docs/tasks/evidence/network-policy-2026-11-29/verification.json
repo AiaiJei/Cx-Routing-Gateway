@@ -49,14 +49,19 @@
   },
   "review": {
     "implementation_self_review": "PASS; checked transport/error mapping, storage paths, UI fallback and scoped diff",
-    "independent_review": "NOT_RUN; no subagent was requested/authorized"
+    "independent_review": "NOT_RUN; GitHub Devin Review status reported that full review was skipped because trial credits were exhausted."
   },
-  "owner_acceptance": "PENDING",
+  "owner_acceptance": "PENDING_PR_REVIEW",
   "integration": {
     "branch": "codex/network-policy-20261129",
     "base": "master@c7d1e73933891b1cc84af2cd9af25e74a394524d",
-    "commit": "NOT_YET_CREATED",
-    "pull_request": "NOT_YET_CREATED",
+    "commit": "e7f84e8556cc07ed53a94f899007ccfeabe1490b",
+    "pull_request": {
+      "number": 31,
+      "url": "https://github.com/AiaiJei/Cx-Routing-Gateway/pull/31",
+      "state": "OPEN",
+      "mergeable": "CLEAN"
+    },
     "merged": false,
     "released": false
   }
