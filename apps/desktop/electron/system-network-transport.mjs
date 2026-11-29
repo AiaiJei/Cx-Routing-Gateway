@@ -115,7 +115,7 @@ export function createSystemNetworkTransport({ session, net }) {
         });
         request.once('error', () => fail(route.type === 'proxy' ? 'proxy_connection_failed' : 'network_request_failed'));
         request.once('response', (incoming) => {
-          if (incoming.statusCode >= 300 && incoming.statusCode < 400) {
+          if (incoming.statusCode >= 300 && incoming.statusCode < 400 && incoming.statusCode !== 304) {
             incoming.destroy?.();
             fail('redirect_rejected');
             return;
@@ -130,7 +130,12 @@ export function createSystemNetworkTransport({ session, net }) {
             else if (value !== undefined) headersOut.set(name, String(value));
           }
           try {
-            resolve(new Response(Readable.toWeb(incoming), { status: incoming.statusCode, headers: headersOut }));
+            const bodyless = [204, 205, 304].includes(incoming.statusCode);
+            if (bodyless) {
+              if (typeof incoming.resume === 'function') incoming.resume();
+              else incoming.destroy?.();
+            }
+            resolve(new Response(bodyless ? null : Readable.toWeb(incoming), { status: incoming.statusCode, headers: headersOut }));
           } catch {
             incoming.destroy?.();
             reject(safeError('network_request_failed'));

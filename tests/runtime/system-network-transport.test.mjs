@@ -6,6 +6,7 @@ import { createSystemNetworkTransport } from '../../apps/desktop/electron/system
 
 function fixture({ proxyRules = 'DIRECT', statusCode = 200, headers = {}, chunks = ['ok'], requestError, neverRespond = false, resolveNever = false } = {}) {
   const calls = [];
+  const responses = [];
   const session = {
     resolveProxy: async (url) => { calls.push({ kind: 'resolve', url }); if (resolveNever) return new Promise(() => {}); return proxyRules; },
   };
@@ -20,13 +21,14 @@ function fixture({ proxyRules = 'DIRECT', statusCode = 200, headers = {}, chunks
         const response = Readable.from(chunks.map((chunk) => Buffer.from(chunk)));
         response.statusCode = statusCode;
         response.headers = headers;
+        responses.push(response);
         queueMicrotask(() => request.emit('response', response));
       };
       request.abort = () => { calls.push({ kind: 'abort' }); request.emit('abort'); };
       return request;
     },
   };
-  return { calls, net, session };
+  return { calls, net, session, responses };
 }
 
 test('resolves the system proxy separately for each exact URL and timeout', async () => {
@@ -94,4 +96,19 @@ test('rejects invalid timeout, caller abort, proxy errors, and redirects with sa
 
   const redirectFixture = fixture({ statusCode: 302, headers: { location: 'https://other.example/' } });
   await assert.rejects(createSystemNetworkTransport(redirectFixture).request('https://api.example', { timeoutMs: 5000 }), { code: 'redirect_rejected' });
+});
+
+test('returns bodyless Web Responses and drains their Electron response streams', async () => {
+  for (const statusCode of [204, 205, 304]) {
+    const fixtureResponse = fixture({ statusCode, chunks: ['ignored body'] });
+    const response = await createSystemNetworkTransport(fixtureResponse).request('https://api.example/bodyless', { timeoutMs: 5000 });
+    assert.equal(response.status, statusCode);
+    assert.equal(response.body, null);
+    assert.equal(await response.text(), '');
+    const incoming = fixtureResponse.responses[0];
+    for (let attempt = 0; attempt < 20 && !incoming.readableEnded && !incoming.destroyed; attempt++) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    assert.ok(incoming.readableEnded || incoming.destroyed, `status ${statusCode} response stream was not cleaned up`);
+  }
 });
