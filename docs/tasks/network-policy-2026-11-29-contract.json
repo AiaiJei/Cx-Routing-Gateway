@@ -3,12 +3,12 @@
   "project_id": "cx-routing-gateway",
   "repo_id": "aiaijei-cx-routing-gateway",
   "task_id": "CXRG-NETWORK-POLICY-20261129",
-  "contract_revision": 9,
+  "contract_revision": 10,
   "contract_path": ".codex/codex-awg-task-contracts/CXRG-NETWORK-POLICY-20261129.json",
   "archive_contract_path": "docs/tasks/network-policy-2026-11-29-contract.json",
   "project": "Cx-Routing Gateway",
   "repository": "AiaiJei/Cx-Routing-Gateway",
-  "state": "completed",
+  "state": "active",
   "branch": "codex/network-policy-20261129",
   "worktree_directory": ".tmp/worktrees",
   "worktree": ".tmp/worktrees/network-policy-20261129",
@@ -59,9 +59,17 @@
     "tests/runtime/system-network-transport.test.mjs",
     "tests/runtime/system-proxy-electron-smoke.cjs",
     "tests/runtime/system-proxy-policy.test.mjs",
-    "tests/runtime/upstream-test-ipc.test.mjs"
+    "tests/runtime/upstream-test-ipc.test.mjs",
+    "apps/desktop/package.json",
+    "apps/desktop/package-lock.json",
+    "apps/desktop/electron-builder.yml",
+    "scripts/verify-release.mjs",
+    "tests/runtime/release-manifest.test.mjs"
   ],
-  "allowed_external_paths": [],
+  "allowed_external_paths": [
+    "<Desktop>/Cx-Routing Gateway Test 1.1.16 20261129",
+    "<Desktop>/Cx-Routing Gateway Test 1.1.16 20261129/**"
+  ],
   "authorization": {
     "implementation": true,
     "evidence_append": true,
@@ -75,13 +83,13 @@
     "merge": false,
     "release": false,
     "github_release": false,
-    "version_bump": false,
-    "local_desktop_test_release": false,
+    "version_bump": true,
+    "local_desktop_test_release": true,
     "local_desktop_official_release": false,
     "sync_main_worktree": false,
     "delete": false
   },
-  "authorization_source": "Owner requested a dedicated PR for recurring Gateway instability, clarified that the default network strategy must follow the local operating-system network, and instructed to begin execution. Owner also added the request-log clearing HTTP 500 symptom to this task. Authorized: scoped implementation, local tests/build/smoke, commit/push and a dedicated PR. Not authorized: changing host networking/proxy/DNS, real provider/model calls, reading or changing live credentials/configuration data, merging, release/version changes, deleting files or modifying running Desktop/Gateway processes. Owner later clarified that the default network must also follow the existing Windows system proxy/PAC and cited CC Witch working against the same upstream; authorized revision 5 to implement this behavior in the isolated Gateway runtime without reading or changing host proxy settings.",
+  "authorization_source": "Owner requested a dedicated PR for recurring Gateway instability, clarified that the default network strategy must follow the local operating-system network, and instructed to begin execution. Owner also added the request-log clearing HTTP 500 symptom to this task. Authorized: scoped implementation, local tests/build/smoke, commit/push and a dedicated PR. Not authorized: changing host networking/proxy/DNS, real provider/model calls, reading or changing live credentials/configuration data, merging, release/version changes, deleting files or modifying running Desktop/Gateway processes. Owner later clarified that the default network must also follow the existing Windows system proxy/PAC and cited CC Witch working against the same upstream; authorized revision 5 to implement this behavior in the isolated Gateway runtime without reading or changing host proxy settings. Owner subsequently explicitly authorized a one-step version increase from 1.1.15 to 1.1.16 and a local-only Windows x64 test build delivered into a new Desktop directory. Preserve all existing application data, credentials, logs, configuration, installed copies and Desktop artifacts; the test launcher must use a fresh isolated userData directory and CODEX_HOME. This revision does not authorize merging PR #31, creating a GitHub/official release, changing the main worktree, or deleting existing files.",
   "product_boundaries": [
     "Default outbound behavior follows the operating system resolver, routes, VPN/TUN and other active local network path; do not force direct connectivity, change DNS, or mutate proxy/network settings.",
     "Settings may show the effective system-network policy; do not add an unrequested alternate/manual proxy mode in this task.",
@@ -111,7 +119,12 @@
     "Gateway DNS preflight and proxy resolution are bounded by the existing request deadline and cancellation; Local Control destination validation and credential lookup are bounded by the configured upstream-check deadline.",
     "Codex tabs and profile badges label state from the most recently read file as configured/selected, not as proof the running process activated it.",
     "Post-cooldown recovery checks the selected proxy transport without making model/API requests; proxy-only failure stays on backup, while PAC-authorized DIRECT fallback is honored.",
-    "Stalled Electron system proxy/PAC resolution fails within 15 seconds, independent of the longer provider response-header budget."
+    "Stalled Electron system proxy/PAC resolution fails within 15 seconds, independent of the longer provider response-header budget.",
+    "Bump only the Cx-Routing Gateway product version from 1.1.15 to 1.1.16 consistently across Desktop package metadata, lockfile root metadata, electron-builder buildVersion, Settings version assertions and local release verifier/tests.",
+    "Build an unsigned Windows x64 local-test Portable artifact (plus unpacked app for smoke) and place it only in the new authorized Desktop directory; do not create a GitHub or official release.",
+    "The delivered launcher pins CXRG_USER_DATA_DIR and CODEX_HOME inside its own fresh test directory; do not copy, read, migrate or modify existing Gateway user data, credentials, request logs or Codex configuration.",
+    "Verify the new output with the local-test manifest, packaged-app and Portable loopback health smokes, and SHA-256 equality between build artifact and Desktop copy; confirm pre-existing Desktop artifacts remain unchanged.",
+    "PR #31 remains OPEN and unmerged; main worktree remains unchanged."
   ],
   "verification_plan": [
     "Capture baseline focused tests before edits.",
@@ -123,19 +136,24 @@
     "Test proxy decision parsing, DIRECT preservation, proxy error and timeout mapping, and a loopback proxy using an isolated Electron session; never edit global proxy settings or call a real provider.",
     "Add deadline and cancellation tests for stalled DNS, proxy resolution, and Gateway request disconnect. Keep automatic recovery transport-only through a proxy socket or via the approved direct path.",
     "Verify post-cooldown proxy recovery with local socket checks only; assert no model/API request is emitted by the health check.",
-    "Test a stalled PAC lookup under a long header deadline and verify it returns at the bounded proxy-resolution timeout."
+    "Test a stalled PAC lookup under a long header deadline and verify it returns at the bounded proxy-resolution timeout.",
+    "Before creating output, verify the new Desktop destination and unique build output path do not exist; record hashes of the existing 1.1.15 Portable and prior test-directory files without launching or modifying them.",
+    "Update version metadata and exact-version tests, then run focused release-manifest and Settings tests, complete Runtime and Desktop suites, and the Desktop production build.",
+    "Build the Windows x64 unpacked app and Portable artifact into a new task-specific directory; run scripts/verify-release.mjs <output> --local-test --write, scripts/smoke-packaged.mjs <unpacked-exe>, and scripts/smoke-portable.mjs <portable-exe>.",
+    "Copy only the Portable executable, generated local-test manifest, isolated launcher and README into the new Desktop directory without overwrite; use only a new folder-local profile and CODEX_HOME.",
+    "Recheck SHA-256, Desktop file inventory, old-artifact hashes, PR #31 state, worktree diff and branch status; leave manual upstream/provider acceptance NOT_RUN."
   ],
   "roles": {
     "implementation": "Current agent",
     "review": "Current agent performs a read-only self-review; independent review is NOT_RUN unless separately available",
     "owner": "Approves any later merge/release and final runtime acceptance"
   },
-  "rollback": "Revert only this task branch/PR commits or close this PR. Preserve master, PR #30 and its worktree, all existing untracked artifacts, user runtime data/configuration, credentials, proxy/DNS/network settings and running applications.",
+  "rollback": "Do not overwrite or remove any existing installation, artifact or data. If build or smoke fails, leave the existing Desktop files and user data untouched, do not deliver an unverified artifact, and keep PR #31 unmerged/unreleased. Revert only this revision’s source changes if separately requested; deletion is not authorized.",
   "status": {
     "implementation": "PASS",
     "verification": "PASS",
-    "independent_review": "PASS",
-    "owner_acceptance": "PENDING_PR_REVIEW"
+    "independent_review": "NOT_RUN",
+    "owner_acceptance": "PENDING_LOCAL_TEST"
   },
   "revision_history": [
     {
@@ -177,18 +195,23 @@
       "revision": 9,
       "date": "2026-11-29",
       "reason": "Bound system proxy/PAC resolution separately to 15 seconds while preserving the existing long provider response-header budget; smoke an actual top-level Electron DIRECT request."
+    },
+    {
+      "revision": 10,
+      "date": "2026-11-29",
+      "reason": "Owner authorized a one-step bump to 1.1.16 and a local-only isolated Windows Desktop test build while preserving all existing user data and Desktop artifacts; no merge or GitHub/official release."
     }
   ],
-  "verification_summary": "Runtime 562/562, Desktop 370/370, production build, Windows unpacked app startup and isolated Electron PAC smoke: PASS. No real provider requests, no changes to host networking or live data.",
+  "verification_summary": "Revision 9 network-policy code remains previously verified. Revision 10: version 1.1.16 is consistent; Runtime 562/562, Desktop 370/370, Desktop production build, Windows x64 unpacked and Portable build, local-test manifest, unpacked version smoke, and isolated Portable loopback smokes passed. Desktop Portable SHA-256 matches the build artifact; seven pre-existing Desktop delivery files remain byte-identical. Unsigned local-only build. Real provider requests and Owner live-network acceptance are NOT_RUN; PR update is pending.",
   "pull_request": {
     "number": 31,
     "url": "https://github.com/AiaiJei/Cx-Routing-Gateway/pull/31",
     "base": "master",
     "head_branch": "codex/network-policy-20261129",
     "state": "OPEN",
-    "mergeable": "CHECK_GITHUB",
+    "mergeable": "MERGEABLE",
     "merged": false,
     "released": false,
-    "implementation_commit": "Tracked by the PR branch head; e7f84e8 was the initial implementation."
+    "implementation_commit": "58e7dbe3ce0e764e3cc93e0cd84d2424167c71c3"
   }
 }

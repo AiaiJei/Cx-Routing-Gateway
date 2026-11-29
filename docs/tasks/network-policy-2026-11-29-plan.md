@@ -105,3 +105,22 @@ System proxy/PAC resolution itself is capped at 15 seconds, independent of the e
 - [x] Run complete Runtime and Desktop tests, Desktop production build, whitespace checks, and an independent branch review. Verify the packaged module imports its proxy parser from resources/runtime/packages rather than an app.asar-relative source path.
 - [x] Record that CC Witch is comparative user evidence only; original upstream 502 and original log-clear 500 remain unreproduced unless new evidence proves otherwise.
 - [x] Update PR #31 and push the authorized task branch; do not merge or release.
+
+
+### 9. 版本 1.1.16 与本地 Desktop 测试版（Owner 修订 10）
+
+范围：只把 Cx-Routing Gateway 版本从 1.1.15 升到 1.1.16。构建 Windows x64 Portable，并保留 unpacked 目录用于 smoke；测试版仅放到 <Desktop>/Cx-Routing Gateway Test 1.1.16 20261129。不合并 PR #31、不创建 GitHub/正式版发布、不动主工作树。
+
+数据隔离：桌面启动器将 CXRG_USER_DATA_DIR 和 CODEX_HOME 都指向该新目录内单独创建的测试配置目录；不拷贝、不读取、不迁移现有用户数据、密钥、请求日志或 Codex 配置。启动器还为测试版指定独立本机端口，减少与 1.1.15 共存时的冲突。
+
+执行与验收：
+
+- [x] 再确认新 Desktop 目录及唯一构建输出目录都不存在；记录现有 Portable 和既有测试目录文件哈希，不启动、不改写这些旧文件。
+- [x] 将 Desktop package/package-lock、electron-builder buildVersion、Settings 测试及本地 release verifier 固定断言统一更新为 1.1.16；运行版本相关聚焦测试。
+- [x] 运行完整 Runtime 和 Desktop 测试、Desktop 生产构建。
+- [x] 在新的工作树临时输出目录构建 Windows x64 unpacked app 和 Portable；运行 node scripts/verify-release.mjs <输出目录> --local-test --write、node scripts/smoke-packaged.mjs <unpacked exe> 与 node scripts/smoke-portable.mjs <Portable exe>。只用本机 loopback smoke，不访问真实 Provider。
+- [x] 仅复制 Portable、local-test manifest、隔离启动器和 README 到新 Desktop 目录，不覆盖任何文件；核对构建件与桌面副本 SHA-256 一致。
+- [x] 再次核对旧 Desktop 1.1.15 与既有测试目录哈希未变，核对 PR #31 仍 OPEN 且未合并；记录 Owner 实际上游验证为 NOT_RUN。
+- [ ] 所有本地验收通过后，仅按既有授权更新并推送 PR #31；不合并、不发 GitHub/正式版。
+
+失败回退：停止交付未通过验证的版本；保留新目录和已有文件，不删除数据或产物。仅在 Owner 另行要求时撤回本 revision 源码变更。
