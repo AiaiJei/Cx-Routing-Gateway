@@ -1,0 +1,318 @@
+{
+  "schema_version": 1,
+  "task_contract_version": 2,
+  "project_id": "cx-routing-gateway",
+  "repo_id": "aiaijei-cx-routing-gateway",
+  "task_id": "CXRG-CODEX-AWG-SOURCE-SYNC-20261130",
+  "contract_path": ".codex/codex-awg-task-contracts/CXRG-CODEX-AWG-SOURCE-SYNC-20261130.json",
+  "contract_revision": 5,
+  "state": "active",
+  "scope_paths": [
+    ".codex/awg-task.json",
+    ".codex/codex-awg-task-contracts/CXRG-CODEX-AWG-SOURCE-SYNC-20261130.json",
+    "docs/superpowers/plans/2026-11-30-codex-awg-source-sync.md",
+    "docs/tasks/evidence/codex-awg-source-sync-20261130/verification.jsonl",
+    "docs/tasks/2026-11-30-codex-awg-source-sync-contract.json",
+    "docs/tasks/evidence/codex-awg-source-sync-20261130/pull-request-description.md",
+    ".tmp/worktrees/codex-awg-source-sync-2026-11-30",
+    ".tmp/worktrees/codex-awg-source-sync-2026-11-30/**",
+    ".tmp-codex-awg-source/**"
+  ],
+  "allowed_external_paths": [],
+  "authorization": {
+    "implementation": true,
+    "source_sync": true,
+    "local_tests": true,
+    "project_check": true,
+    "evidence_append": true,
+    "create_worktree": true,
+    "sync_main_worktree": true,
+    "commit": true,
+    "push": true,
+    "pull_request": true,
+    "merge": true,
+    "release": false,
+    "github_release": false,
+    "delete": false
+  },
+  "authorization_source": "Owner follow-up on 2026-11-30: user authorized committing and merging a PR and synchronizing the task worktree into the primary worktree. Implementation scope for revision 2: one PR with four sanitized task-record files (archived contract, plan, verification JSONL and PR description); the nested AWG source remains separate and is not vendored. Preserve unrelated changes and retain the task worktree and branch. No release or deletion is authorized.",
+  "worktree_directory": ".tmp/worktrees",
+  "status": {
+    "implementation": "PASS",
+    "verification": "PASS",
+    "independent_review": "PASS",
+    "deployment_runtime": "NOT_RUN",
+    "owner_acceptance": "NOT_RUN"
+  },
+  "task_card": {
+    "schema_version": 1,
+    "task_type": "integration",
+    "objective": "Update the repository-bound Codex-AWG source from d3f65d64223618626396f8f8944cc9a51d421fc4 (0.1.6) to exact upstream 79aba9debf83d732e4d69185d50c6adb5d13fbe0 (0.1.9), and verify tests and binding.",
+    "current_state": [
+      "The configured MCP source checkout is now at 79aba9debf83d732e4d69185d50c6adb5d13fbe0; plugin version 0.1.9; nested main is clean.",
+      "Upstream npm test passed 106/106 with no failures or skips.",
+      "Official project check and direct stdio MCP project_status/map_get passed; task card passed and map reports zero missing paths.",
+      "Independent review PASS after two evidence-record findings were fixed; native Desktop Skill/Hook activation and Owner acceptance remain NOT_RUN.",
+      "Owner authorized a dedicated PR, commit, push, merge and primary-worktree fast-forward while preserving unrelated data.",
+      "The dedicated task worktree is cleanly based on origin/master and project checks pass.",
+      "Independent read-only review of the four staged task-record files passed with no remaining findings."
+    ],
+    "known_facts": [
+      "Root <repository-root>; project cx-routing-gateway; repo aiaijei-cx-routing-gateway.",
+      ".codex/config.toml points to the nested source checkout.",
+      "The source checkout was clean at preflight; upstream comparison contains six commits.",
+      "The Gateway PR will archive the source-sync task records; plugin implementation remains in the separate nested source repository already at the upstream commit."
+    ],
+    "assumptions": [
+      "Sync means updating the existing bound checkout in place without changing its configured path."
+    ],
+    "open_questions": [],
+    "functional_relationships": [
+      {
+        "from": ".codex/config.toml",
+        "to": ".tmp-codex-awg-source/plugins/codex-awg/scripts/server.mjs",
+        "relationship": "Starts the project-local MCP server from the nested source."
+      },
+      {
+        "from": "plugins/codex-awg/scripts/server.mjs",
+        "to": "plugins/codex-awg/lib",
+        "relationship": "Loads project identity, task contract, scope, context and map behavior."
+      },
+      {
+        "from": ".codex/awg-task.json",
+        "to": "AWG task-gated operations",
+        "relationship": "Selects active task identity, state, paths and authorization."
+      }
+    ],
+    "affected_areas": [
+      "Nested source .tmp-codex-awg-source.",
+      "Existing MCP source binding, validated without changing its path.",
+      "Task contract, plan, evidence and active pointer.",
+      "Dedicated docs-only task PR and repository-local worktree .tmp/worktrees/codex-awg-source-sync-2026-11-30."
+    ],
+    "dependencies": [
+      "GitHub access to the exact authorized SHA.",
+      "Node.js/npm and installed dependencies for tests.",
+      "Nested checkout remains clean at the recorded starting point."
+    ],
+    "execution_steps": [
+      {
+        "id": "preflight",
+        "step": "Verify root, IDs, nested branch/HEAD/status, remote SHA, source binding and all AWG path scopes.",
+        "expected_result": "All values match the authorized baseline and target.",
+        "verification": "Record Git results and scope checks."
+      },
+      {
+        "id": "sync",
+        "step": "Fetch upstream and update only the nested checkout to 79aba9debf83d732e4d69185d50c6adb5d13fbe0.",
+        "expected_result": "HEAD equals target and plugin version is 0.1.9.",
+        "verification": "Check HEAD, status and plugin.json."
+      },
+      {
+        "id": "test",
+        "step": "Run upstream npm test and exact-root project check, project_status and map_get.",
+        "expected_result": "Tests and project checks pass; no missing map paths.",
+        "verification": "Record commands, counts and tool results in JSONL evidence."
+      },
+      {
+        "id": "review",
+        "step": "Review source diff, MCP path, outer status and runtime boundary.",
+        "expected_result": "During the initial source-sync phase, only authorized source and task records changed; revision 2 separately authorizes the later task-record commit, push, PR and primary-worktree integration.",
+        "verification": "Compare before/after status and inspect the diff summary."
+      },
+      {
+        "id": "worktree",
+        "step": "Create the exact in-scope task worktree and branch from the verified origin/master.",
+        "expected_result": "The new isolated worktree starts clean at the master base and uses the authorized name/path.",
+        "verification": "Check AWG worktree_create result, git worktree list and branch/base SHA."
+      },
+      {
+        "id": "pr-record",
+        "step": "Transfer only sanitized task records, review their diff, then commit and push one branch and create one dedicated PR.",
+        "expected_result": "PR contains no plugin clone, workstation path or unrelated local data.",
+        "verification": "Inspect PR file list, branch diff, whitespace check and required CI."
+      },
+      {
+        "id": "integration",
+        "step": "Merge the authorized PR and fast-forward only the primary master worktree.",
+        "expected_result": "Primary master matches merged origin/master; task branch/worktree and unrelated user files remain.",
+        "verification": "Compare both heads, worktree list, source SHA and final status."
+      }
+    ],
+    "acceptance_checks": [
+      {
+        "id": "revision",
+        "criterion": "Bound source is at exact target SHA and plugin metadata says 0.1.9.",
+        "evidence": "docs/tasks/evidence/codex-awg-source-sync-20261130/verification.jsonl",
+        "status": "PASS"
+      },
+      {
+        "id": "tests",
+        "criterion": "Upstream npm test passes at target.",
+        "evidence": "docs/tasks/evidence/codex-awg-source-sync-20261130/verification.jsonl",
+        "status": "PASS"
+      },
+      {
+        "id": "project-check",
+        "criterion": "Official project check passes for exact root and IDs.",
+        "evidence": "docs/tasks/evidence/codex-awg-source-sync-20261130/verification.jsonl",
+        "status": "PASS"
+      },
+      {
+        "id": "mcp-probe",
+        "criterion": "project_status passes and map_get reports zero missing paths.",
+        "evidence": "docs/tasks/evidence/codex-awg-source-sync-20261130/verification.jsonl",
+        "status": "PASS"
+      },
+      {
+        "id": "preservation",
+        "criterion": "During the initial source-sync phase, no commit, push or merge occurred; revision 2 separately authorizes the dedicated task-record PR and primary-worktree synchronization.",
+        "evidence": "docs/tasks/evidence/codex-awg-source-sync-20261130/verification.jsonl",
+        "status": "PASS"
+      },
+      {
+        "id": "runtime",
+        "criterion": "Desktop runtime is reported separately from local checks.",
+        "evidence": "docs/tasks/evidence/codex-awg-source-sync-20261130/verification.jsonl",
+        "status": "PASS"
+      },
+      {
+        "id": "task-worktree",
+        "criterion": "Only sanitized task records are committed in the dedicated repository-local worktree.",
+        "evidence": "docs/tasks/evidence/codex-awg-source-sync-20261130/verification.jsonl",
+        "status": "PASS"
+      },
+      {
+        "id": "dedicated-pr",
+        "criterion": "One dedicated PR to master passes required checks and is merged.",
+        "evidence": "docs/tasks/evidence/codex-awg-source-sync-20261130/verification.jsonl",
+        "status": "NOT_RUN"
+      },
+      {
+        "id": "primary-sync",
+        "criterion": "Primary master is synchronized to the merged PR while unrelated local data and task worktree are preserved.",
+        "evidence": "docs/tasks/evidence/codex-awg-source-sync-20261130/verification.jsonl",
+        "status": "NOT_RUN"
+      }
+    ],
+    "risk_assessment": [
+      {
+        "id": "binding",
+        "risk": "The updated plugin may fail to read project identity or task contract.",
+        "impact": "MEDIUM",
+        "mitigation": "Pin SHA; run upstream tests, project check, status and map; retain old SHA for rollback."
+      },
+      {
+        "id": "local-data",
+        "risk": "Outer repository has unrelated untracked data.",
+        "impact": "MEDIUM",
+        "mitigation": "Do not stage or clean outer repository; compare status and archive prior pointer."
+      },
+      {
+        "id": "runtime",
+        "risk": "CLI/MCP checks do not prove native Desktop Hook or Skill activation.",
+        "impact": "LOW",
+        "mitigation": "Keep runtime and Owner acceptance NOT_RUN without direct observation."
+      },
+      {
+        "id": "pr-scope",
+        "risk": "The operational plugin source is in a separate nested repository and is not an outer-repository diff.",
+        "impact": "MEDIUM",
+        "mitigation": "Keep the PR limited to a sanitized deployment receipt and task records; explicitly leave executable source in the nested checkout at the verified upstream SHA."
+      }
+    ],
+    "rollback_plan": "If checks fail, confirm the nested source is clean and reset only it to d3f65d64223618626396f8f8944cc9a51d421fc4; preserve this task's records and restore the active pointer from docs/tasks/evidence/codex-awg-source-sync-20261130/previous-active-awg-task.json if abandoning the task.",
+    "capability_snapshot": {
+      "host": "Codex Desktop repository-local MCP",
+      "plugin_version": "0.1.9 target; 0.1.6 at start",
+      "items": [
+        {
+          "name": "Upstream revision",
+          "status": "VERIFIED",
+          "evidence": "GitHub API and ls-remote confirmed 79aba9debf83d732e4d69185d50c6adb5d13fbe0; metadata reports 0.1.9."
+        },
+        {
+          "name": "Local source binding",
+          "status": "CONFIGURED",
+          "evidence": ".codex/config.toml points to .tmp-codex-awg-source."
+        },
+        {
+          "name": "Updated plugin tests",
+          "status": "VERIFIED",
+          "evidence": "npm test: 106 passed, 0 failed, 0 skipped."
+        },
+        {
+          "name": "Exact-root project check",
+          "status": "VERIFIED",
+          "evidence": "Official project.mjs check PASS; task card, plan and evidence PASS."
+        },
+        {
+          "name": "Desktop Skills and Hooks",
+          "status": "NOT_RUN",
+          "evidence": null
+        }
+      ]
+    },
+    "owner_acceptance": {
+      "required": true,
+      "status": "NOT_RUN",
+      "evidence": null
+    },
+    "gates": {
+      "implementation": "PASS",
+      "verification": "PASS",
+      "independent_review": "PASS",
+      "deployment_runtime": "NOT_RUN",
+      "owner_acceptance": "NOT_RUN"
+    },
+    "overall_status": "IN_PROGRESS",
+    "plan_path": "docs/superpowers/plans/2026-11-30-codex-awg-source-sync.md",
+    "evidence_path": "docs/tasks/evidence/codex-awg-source-sync-20261130/verification.jsonl"
+  },
+  "pull_request": {
+    "number": null,
+    "url": null,
+    "base": "master",
+    "head_branch": null,
+    "state": "NOT_CREATED",
+    "merged": false,
+    "released": false
+  },
+  "revision_history": [
+    {
+      "revision": 1,
+      "date": "2026-11-30",
+      "source": "Owner replied 执行 to the scoped plan.",
+      "reason": "Activate a v2 contract and sync bound AWG source to exact 0.1.9; test it; preserve local data; no commit/push/merge."
+    },
+    {
+      "revision": 2,
+      "date": "2026-11-30",
+      "source": "Owner message: 提交合并pr，任务工作树合并到主工作树；",
+      "reason": "Authorize one task worktree/branch, commit, push, PR, PR merge, and primary-master fast-forward. Keep PR limited to sanitized task records; preserve unrelated data; do not release or delete."
+    },
+    {
+      "revision": 3,
+      "date": "2026-11-30",
+      "source": "Independent review of the PR record files.",
+      "reason": "Clarify the source-sync phase boundary for commit/merge acceptance and correct the PR description to enumerate all four included files; no scope or authorization change."
+    },
+    {
+      "revision": 4,
+      "date": "2026-11-30",
+      "source": "Independent review of the PR record files.",
+      "reason": "Qualify the initial source-sync review step so it does not conflict with revision 2 integration authorization."
+    },
+    {
+      "revision": 5,
+      "date": "2026-11-30",
+      "source": "Independent review of the PR contract snapshot.",
+      "reason": "Separate the Owner-authorized PR/primary-sync actions from the implementation-defined four-file PR scope."
+    }
+  ],
+  "verification_summary": "Source synced to 0.1.9 at 79aba9debf83d732e4d69185d50c6adb5d13fbe0; npm test 106/106; project check PASS; direct stdio project_status/map_get PASS with zero missing paths; independent review PASS. Native Desktop runtime and Owner acceptance NOT_RUN.",
+  "worktree": ".tmp/worktrees/codex-awg-source-sync-2026-11-30",
+  "branch": "codex/codex-awg-source-sync-2026-11-30",
+  "active_revision_summary": "Sync AWG source to 0.1.9 and merge one documentation/evidence PR from a dedicated repository-local task worktree; preserve unrelated work and retain the task branch/worktree.",
+  "archive_path": "docs/tasks/2026-11-30-codex-awg-source-sync-contract.json"
+}
