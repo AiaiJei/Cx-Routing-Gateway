@@ -37,7 +37,7 @@
 - [x] Create the prechecked repository-local worktree from origin/master through the active AWG worktree tool. Expect the exact branch/path, with the new task scope and project root validated.
 - [x] Transfer only the plan, sanitized contract archive, verification JSONL and PR description. Replace machine-specific absolute paths with repository-relative values; do not copy the old task-pointer snapshot or nested source checkout.
 - [x] Validate all JSON records, run git diff --check, inspect the complete diff and obtain an independent read-only review.
-- [ ] Commit the task records, push the branch, create one PR to master, and verify required checks; GitHub records the later merge result.
+- [x] Commit the task records, push the branch, create one PR to master, and verify required checks; GitHub records the later merge result.
 
 ## Primary-worktree integration
 

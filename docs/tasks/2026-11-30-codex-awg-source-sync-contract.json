@@ -5,7 +5,7 @@
   "repo_id": "aiaijei-cx-routing-gateway",
   "task_id": "CXRG-CODEX-AWG-SOURCE-SYNC-20261130",
   "contract_path": ".codex/codex-awg-task-contracts/CXRG-CODEX-AWG-SOURCE-SYNC-20261130.json",
-  "contract_revision": 5,
+  "contract_revision": 6,
   "state": "active",
   "scope_paths": [
     ".codex/awg-task.json",
@@ -55,7 +55,8 @@
       "Independent review PASS after two evidence-record findings were fixed; native Desktop Skill/Hook activation and Owner acceptance remain NOT_RUN.",
       "Owner authorized a dedicated PR, commit, push, merge and primary-worktree fast-forward while preserving unrelated data.",
       "The dedicated task worktree is cleanly based on origin/master and project checks pass.",
-      "Independent read-only review of the four staged task-record files passed with no remaining findings."
+      "Independent read-only review of the four staged task-record files passed with no remaining findings.",
+      "Dedicated PR #32 is open against master; GitHub reports a clean merge state and the Devin Review status is SUCCESS with full review skipped; independent review passed separately."
     ],
     "known_facts": [
       "Root <repository-root>; project cx-routing-gateway; repo aiaijei-cx-routing-gateway.",
@@ -270,11 +271,11 @@
     "evidence_path": "docs/tasks/evidence/codex-awg-source-sync-20261130/verification.jsonl"
   },
   "pull_request": {
-    "number": null,
-    "url": null,
+    "number": 32,
+    "url": "https://github.com/AiaiJei/Cx-Routing-Gateway/pull/32",
     "base": "master",
-    "head_branch": null,
-    "state": "NOT_CREATED",
+    "head_branch": "codex/codex-awg-source-sync-2026-11-30",
+    "state": "OPEN",
     "merged": false,
     "released": false
   },
@@ -308,6 +309,12 @@
       "date": "2026-11-30",
       "source": "Independent review of the PR contract snapshot.",
       "reason": "Separate the Owner-authorized PR/primary-sync actions from the implementation-defined four-file PR scope."
+    },
+    {
+      "revision": 6,
+      "date": "2026-11-30",
+      "source": "PR #32 opened after task records were committed and pushed.",
+      "reason": "Record the dedicated PR identity and current open status; no authorization scope change."
     }
   ],
   "verification_summary": "Source synced to 0.1.9 at 79aba9debf83d732e4d69185d50c6adb5d13fbe0; npm test 106/106; project check PASS; direct stdio project_status/map_get PASS with zero missing paths; independent review PASS. Native Desktop runtime and Owner acceptance NOT_RUN.",
