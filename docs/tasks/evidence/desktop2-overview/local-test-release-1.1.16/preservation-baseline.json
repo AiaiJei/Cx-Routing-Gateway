@@ -1,0 +1,19 @@
+{
+  "capturedAt": "2026-11-29T16:46:08.9715131+08:00",
+  "version": "1.1.15",
+  "newVersion": "1.1.16",
+  "existingPortable": {
+    "path": "C:\\Users\\20142\\Desktop\\Cx-Routing Gateway Portable 1.1.15.exe",
+    "bytes": 115095421,
+    "sha256": "8F353978C21F6A33EE4048461B2351C95837CA13970540B234AE4F932092CC1A"
+  },
+  "newDesktopDirectory": {
+    "path": "C:\\Users\\20142\\Desktop\\Cx-Routing Gateway Desktop 2.0 Test 1.1.16",
+    "exists": false
+  },
+  "existingTestDirectories": [],
+  "productProcesses": [],
+  "userData": "PRESERVE: not enumerated, read, copied or modified",
+  "credentials": "PRESERVE: not read or copied",
+  "providerCalls": "NOT_RUN"
+}

@@ -1,0 +1,12 @@
+
+> @cx-routing-gateway/desktop-ui@1.1.16 test
+> vitest run
+
+
+ RUN  v4.1.12 C:/Users/20142/Desktop/Cx-Routing Gateway/.tmp/worktrees/desktop2-overview/apps/desktop
+
+
+ Test Files  43 passed (43)
+      Tests  374 passed (374)
+   Start at  16:46:36
+   Duration  24.53s (transform 19.06s, setup 17.62s, import 31.43s, tests 106.87s, environment 48.23s)
