@@ -237,7 +237,6 @@ it.each(["unknown", "UPSTREAM_BODY", "__proto__", "private-provider-error", "", 
   expect(logs[0]).not.toHaveProperty("streamFailurePhase");
 });
 
-
 it("maps route ranges independently without inventing a policy for legacy routes", () => {
   const state = { settings: { gatewayHost: "127.0.0.1", gatewayPort: 4318 }, upstreams: [], clientKeys: [], routes: [
     { id: "limited", alias: "model", enabled: false, inboundProtocol: "Res", outboundProtocol: "Mes", reasoning: { min: "low", max: "max" }, targets: [{ upstreamId: "up", modelId: "model" }] },
@@ -261,4 +260,31 @@ it("maps only a positive safe runtime usage retention limit", () => {
   expect(mapLimit(0)).toBeUndefined();
   expect(mapLimit("250")).toBeUndefined();
   expect(mapLimit(Number.MAX_SAFE_INTEGER + 1)).toBeUndefined();
+});
+
+it("shows the effective system-following network policy for old and new runtime configs", () => {
+  for (const settings of [{ gatewayHost: "127.0.0.1", gatewayPort: 4318 }, { gatewayHost: "127.0.0.1", gatewayPort: 4318, networkPolicy: "system" }]) {
+    const workspace = mapRuntimeState({ settings, upstreams: [], routes: [], usage: [], clientKeys: [] });
+    const policy = workspace.settings.find(item => item.label === "网络请求策略");
+    expect(policy?.value).toContain("跟随本机网络");
+  }
+});
+
+it("does not map a failed latest upstream check to connected and retains last-success time", () => {
+  const workspace = mapRuntimeState({
+    settings: { gatewayHost: "127.0.0.1", gatewayPort: 4318 },
+    upstreams: [{ id: "up-old", name: "Old check", baseUrl: "https://api.example/v1", enabled: true, models: ["model-a"], lastCheckedAt: "2026-11-28T00:00:00.000Z", lastCheck: { status: "failed", attemptedAt: "2026-11-29T00:00:00.000Z", errorCode: "timeout" } }],
+    routes: [], usage: [], clientKeys: [],
+  });
+  expect(workspace.upstreams[0].status).toBe("连接失败");
+  expect(workspace.upstreams[0].models).toEqual(["model-a"]);
+  expect(workspace.upstreams[0].lastCheckedAt).toBe("2026-11-28T00:00:00.000Z");
+});
+
+it("marks the system-following network policy as illustrative in browser fixtures", async () => {
+  const workspace = await fixtureWorkspaceClient.getWorkspace();
+  const policy = workspace.settings.find(item => item.label === "网络请求策略");
+  expect(workspace.meta.live).toBe(false);
+  expect(policy?.value).toBe("跟随本机网络（默认）");
+  expect(policy?.available).toBe(false);
 });

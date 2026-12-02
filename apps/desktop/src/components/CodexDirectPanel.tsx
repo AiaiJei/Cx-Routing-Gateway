@@ -135,7 +135,7 @@ export function CodexDirectPanel({
                   {status.direct?.name || "当前直连"} · 请先读取并保存后切换回来
                 </small>
               </span>
-              <span className="status-badge status-neutral">当前使用</span>
+              <span className="status-badge status-neutral">配置中选用</span>
             </label>
           )}
         {profiles.library?.profiles.map((profile) => (
@@ -172,7 +172,7 @@ export function CodexDirectPanel({
             </label>
             <div className="codex-direct-actions">
               {profile.id === activeId && (
-                <span className="status-badge status-positive">生效中</span>
+                <span className="status-badge status-positive">配置中选用</span>
               )}
               {profile.id !== "official" && (
                 <>

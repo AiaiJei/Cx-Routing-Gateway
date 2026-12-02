@@ -35,13 +35,13 @@ async function createTimeoutFixture(t, upstream, gatewayOptions = {}, upstreamHo
     store,
     gateway,
     clientKey,
-    request(protocol, stream, content = 'hello', extras = {}) {
+    request(protocol, stream, content = 'hello', extras = {}, signal = AbortSignal.timeout(2000)) {
       const alias = protocol === 'Res' ? 'deadline-res' : 'deadline-chat';
       const endpoint = protocol === 'Res' ? 'responses' : 'chat/completions';
       const body = protocol === 'Res'
         ? { model: alias, stream, input: content, ...extras }
         : { model: alias, stream, messages: [{ role: 'user', content }], ...extras };
-      return fetch(`http://127.0.0.1:${gatewayPort}/v1/${endpoint}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${clientKey}` }, body: JSON.stringify(body), signal: AbortSignal.timeout(2000) });
+      return fetch(`http://127.0.0.1:${gatewayPort}/v1/${endpoint}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${clientKey}` }, body: JSON.stringify(body), signal });
     },
   };
 }
@@ -2588,4 +2588,129 @@ test('gateway sanitizes an invalid upstream HTTP status and remains available fo
   const recovered = await app.request('Chat', false);
   assert.equal((await recovered.json()).choices[0].message.content, 'healthy');
   assert.equal(requests, 2);
+});
+
+test('Desktop Gateway uses the system proxy for model traffic, without replaying failed requests directly', async t => {
+  let directHits = 0;
+  const upstream = http.createServer((_req, res) => {
+    directHits++;
+    replyFailoverResponse(res, 200, 'direct');
+  });
+  let mode = 'proxy', requested = 0;
+  const fixture = await createTimeoutFixture(t, upstream, {
+    systemNetworkTransport: {
+      async resolveRoute(url) {
+        assert.equal(new URL(url).pathname, '/v1/chat/completions');
+        return { type: mode === 'direct' ? 'direct' : 'proxy' };
+      },
+      async request(url, options) {
+        assert.equal(new URL(url).pathname, '/v1/chat/completions');
+        assert.equal(options.method, 'POST');
+        assert.equal(JSON.parse(options.body).model, 'mock-chat');
+        requested++;
+        if (mode === 'failure') throw Object.assign(new Error('private proxy address'), { code: 'proxy_connection_failed' });
+        return Response.json({ choices: [{ message: { role: 'assistant', content: 'proxied' } }] });
+      },
+    },
+  });
+  const proxied = await fixture.request('Chat', false);
+  assert.equal(proxied.status, 200);
+  assert.equal((await proxied.json()).choices[0].message.content, 'proxied');
+  mode = 'failure';
+  const failure = await fixture.request('Chat', false);
+  assert.equal(failure.status, 502);
+  const error = await failure.json();
+  assert.equal(error.error, 'proxy_connection_failed');
+  assert.doesNotMatch(JSON.stringify(error), /private proxy address/);
+  assert.equal(requested, 2);
+  assert.equal(directHits, 0);
+  mode = 'direct';
+  assert.equal((await (await fixture.request('Chat', false)).json()).choices[0].message.content, 'direct');
+  assert.equal(directHits, 1);
+});
+
+
+test('post-cooldown proxy recovery uses the next real request instead of a direct or extra model probe', async t => {
+  let clock = Date.now(), primaryPort, fail = true, proxyCalls = 0, directProbes = 0;
+  const app = await createFailoverFixture(t, {
+    gatewayOptions: {
+      now: () => clock,
+      connectivityCheck: async () => { directProbes++; return false; },
+      systemNetworkTransport: {
+        async resolveRoute(url) {
+          return { type: new URL(url).port === String(primaryPort) ? 'proxy' : 'direct' };
+        },
+        async checkConnectivity(url, addresses, timeoutMs, signal) {
+          assert.equal(new URL(url).port, String(primaryPort));
+          assert.deepEqual(addresses, ['127.0.0.1']);
+          assert.ok(timeoutMs > 0);
+          assert.equal(signal instanceof AbortSignal, true);
+          return true;
+        },
+        async request() {
+          proxyCalls++;
+          if (fail) throw Object.assign(new Error(), { code: 'proxy_connection_failed' });
+          return Response.json({ choices: [{ message: { role: 'assistant', content: 'recovered proxy' } }] });
+        },
+      },
+    },
+  });
+  primaryPort = app.primaryPort;
+  for (let i = 0; i < 3; i++) assert.equal((await app.request()).status, 502);
+  assert.equal((await (await app.request()).json()).choices[0].message.content, 'backup');
+  assert.equal(proxyCalls, 3);
+  fail = false;
+  clock += 61_000;
+  assert.equal((await (await app.request()).json()).choices[0].message.content, 'recovered proxy');
+  assert.equal(proxyCalls, 4);
+  assert.equal(directProbes, 0);
+});
+
+test('bounds stalled upstream DNS by the overall request deadline and releases the in-flight slot', async t => {
+  let slow = true;
+  const upstream = http.createServer((_req, res) => replyFailoverResponse(res, 200, 'healthy'));
+  const app = await createTimeoutFixture(t, upstream, {
+    maxRequestDurationMs: 60,
+    upstreamHeaderTimeoutMs: 1000,
+    dnsLookup: async () => {
+      if (slow) await new Promise(resolve => setTimeout(resolve, 250));
+      return [{ address: '127.0.0.1', family: 4 }];
+    },
+  });
+  const started = performance.now();
+  const timedOut = await app.request('Chat', false);
+  assert.equal(timedOut.status, 504);
+  await timedOut.arrayBuffer();
+  assert.ok(performance.now() - started < 180);
+  slow = false;
+  const recovered = await app.request('Chat', false);
+  assert.equal(recovered.status, 200);
+  assert.equal((await recovered.json()).choices[0].message.content, 'healthy');
+});
+
+test('client cancellation during upstream DNS preflight releases the in-flight slot', async t => {
+  let slow = true;
+  let markStarted;
+  const lookupStarted = new Promise(resolve => { markStarted = resolve; });
+  const upstream = http.createServer((_req, res) => replyFailoverResponse(res, 200, 'healthy'));
+  const app = await createTimeoutFixture(t, upstream, {
+    maxConcurrentRequests: 1,
+    dnsLookup: async () => {
+      if (slow) {
+        markStarted();
+        return new Promise(() => {});
+      }
+      return [{ address: '127.0.0.1', family: 4 }];
+    },
+  });
+  const controller = new AbortController();
+  const disconnected = app.request('Chat', false, 'cancel this lookup', {}, controller.signal).catch(() => undefined);
+  await lookupStarted;
+  controller.abort();
+  await disconnected;
+  await new Promise(resolve => setTimeout(resolve, 50));
+  slow = false;
+  const recovered = await app.request('Chat', false);
+  assert.equal(recovered.status, 200);
+  assert.equal((await recovered.json()).choices[0].message.content, 'healthy');
 });

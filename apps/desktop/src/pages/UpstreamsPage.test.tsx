@@ -85,24 +85,29 @@ describe("UpstreamsPage", () => {
     }
   });
 
-  it("shows upstream test failures as actionable alerts", async () => {
+  it("shows upstream test failures and refreshes the row instead of retaining a green success", async () => {
     const original = { ...defaultWorkspaceClient };
     const liveWorkspace = {
       meta: { source: "runtime", live: true },
       gateway: { state: "运行中", url: "http://127.0.0.1:4318", metrics: undefined },
-      upstreams: [{ id: "up-live", name: "Live API", baseUrl: "https://api.example/v1", credentialLabel: "未配置", status: "待测试", models: [] }],
+      upstreams: [{ id: "up-live", name: "Live API", baseUrl: "https://api.example/v1", credentialLabel: "未配置", status: "已连接", models: ["model-a"], lastCheckedAt: "2026-11-28T00:00:00.000Z" }],
       routes: [], logs: [], credentials: [], settings: [],
     } as any;
+    const getWorkspace = vi.fn().mockResolvedValueOnce(liveWorkspace).mockResolvedValueOnce(liveWorkspace);
     Object.assign(defaultWorkspaceClient, {
-      getWorkspace: async () => liveWorkspace,
-      simulateUpstreamTest: async () => { throw new Error("上游 DNS 地址已变化；请编辑并重新保存 Base URL 后再次测试。"); },
+      getWorkspace,
+      simulateUpstreamTest: async () => { throw new Error("上游服务返回 HTTP 502；请稍后重试并查看上游状态。"); },
     });
     try {
       const user = userEvent.setup();
       render(<UpstreamsPage />);
       await user.click(await screen.findByRole("button", { name: "测试 Live API" }));
-      expect(await screen.findByRole("alert")).toHaveTextContent("上游 DNS 地址已变化");
-      expect(screen.getByRole("alert")).toHaveTextContent("重新保存 Base URL");
+      expect(await screen.findByRole("alert")).toHaveTextContent("上游服务返回 HTTP 502");
+      expect(screen.getByRole("alert")).toHaveTextContent("列表已按本次失败标记");
+      expect(getWorkspace).toHaveBeenCalledTimes(2);
+      const row = screen.getByRole("row", { name: /Live API/ });
+      expect(within(row).getByText("连接失败")).toBeVisible();
+      expect(within(row).getByText(/模型为上次成功发现/)).toBeVisible();
     } finally {
       for (const key of Object.keys(defaultWorkspaceClient)) if (!(key in original)) delete (defaultWorkspaceClient as any)[key];
       Object.assign(defaultWorkspaceClient, original);

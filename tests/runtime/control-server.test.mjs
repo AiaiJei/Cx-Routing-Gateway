@@ -514,3 +514,227 @@ test('editing a legacy route preserves its existing call name and ID while addin
   assert.equal(result.body.routes.find(route => route.id === 'legacy').alias, 'old-client-name');
   assert.equal(result.body.routes.find(route => route.modelId === 'beta').alias, 'beta');
 });
+
+test('control API retries the next approved address only after a network failure', async t => {
+  const addresses = ['1.1.1.1', '9.9.9.9'];
+  const { base, store } = await controlFixture(t, 'cxrg-control-multi-address-', { dnsLookup: async () => addresses.map(address => ({ address, family: 4 })) });
+  await store.update(config => ({ ...config, upstreams: [{ id: 'multi', name: 'Multi', baseUrl: 'http://api.example/v1', protocol: 'Chat', approvedAddresses: addresses, enabled: true, models: [] }] }));
+  let discovered = 0;
+  const upstream = http.createServer((req, res) => { discovered += 1; assert.equal(req.headers.host, 'api.example'); res.end(JSON.stringify({ data: [{ id: 'fixture-model' }] })); });
+  await new Promise(resolve => upstream.listen(0, '127.0.0.1', resolve));
+  t.after(() => upstream.close());
+  const originalRequest = http.request;
+  const { EventEmitter } = await import('node:events');
+  t.mock.method(http, 'request', (options, callback) => {
+    if (options.hostname === addresses[0]) {
+      const request = new EventEmitter();
+      request.end = () => process.nextTick(() => request.emit('error', Object.assign(new Error('connect failed'), { code: 'ECONNREFUSED' })));
+      request.destroy = () => {};
+      return request;
+    }
+    assert.equal(options.hostname, addresses[1]);
+    return originalRequest({ ...options, hostname: '127.0.0.1', port: upstream.address().port }, callback);
+  });
+  const result = await jsonRequest(`${base}/v1/control/upstreams/multi/test`, { method: 'POST' });
+  assert.equal(result.response.status, 200);
+  assert.deepEqual(result.body.models, ['fixture-model']);
+  assert.equal(discovered, 1);
+});
+
+test('upstream HTTP errors retain safe status and failed-check state without discarding last successful models', async t => {
+  const address = '1.1.1.1';
+  const addresses = [address, '9.9.9.9'];
+  const { base, store } = await controlFixture(t, 'cxrg-control-upstream-status-', { dnsLookup: async () => addresses.map(item => ({ address: item, family: 4 })) });
+  await store.update(config => ({ ...config, upstreams: [{ id: 'status', name: 'Status', baseUrl: 'http://api.example/v1', protocol: 'Chat', approvedAddresses: addresses, enabled: true, models: ['previous-model'], lastCheckedAt: '2026-11-28T00:00:00.000Z' }] }));
+  let requests = 0;
+  const upstream = http.createServer((_req, res) => {
+    requests += 1;
+    if (requests === 1) { res.end(JSON.stringify({ data: [{ id: 'latest-model' }] })); return; }
+    res.writeHead(401, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: { message: 'private provider body must not escape' } }));
+  });
+  await new Promise(resolve => upstream.listen(0, '127.0.0.1', resolve));
+  t.after(() => upstream.close());
+  const originalRequest = http.request;
+  t.mock.method(http, 'request', (options, callback) => {
+    assert.equal(options.hostname, address);
+    return originalRequest({ ...options, hostname: '127.0.0.1', port: upstream.address().port }, callback);
+  });
+  const success = await jsonRequest(`${base}/v1/control/upstreams/status/test`, { method: 'POST' });
+  assert.equal(success.response.status, 200);
+  const successfulState = await (await fetch(`${base}/v1/control/state`)).json();
+  const lastSuccessAt = successfulState.upstreams[0].lastCheckedAt;
+  const failed = await jsonRequest(`${base}/v1/control/upstreams/status/test`, { method: 'POST' });
+  assert.equal(failed.response.status, 502);
+  assert.equal(failed.body.error, 'upstream_http_error');
+  assert.equal(failed.body.upstreamStatus, 401);
+  assert.doesNotMatch(JSON.stringify(failed.body), /private provider body/);
+  const state = await (await fetch(`${base}/v1/control/state`)).json();
+  const saved = state.upstreams[0];
+  assert.deepEqual(saved.models, ['latest-model']);
+  assert.equal(saved.lastCheckedAt, lastSuccessAt);
+  assert.equal(saved.lastCheck.status, 'failed');
+  assert.equal(saved.lastCheck.errorCode, 'upstream_http_error');
+  assert.equal(saved.lastCheck.upstreamStatus, 401);
+  assert.equal(requests, 2);
+});
+
+test('control API returns a safe storage category when clearing request logs cannot write', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cxrg-control-clear-failure-'));
+  const store = { read: async () => ({ usage: [] }), update: async () => { throw Object.assign(new Error('private absolute path'), { code: 'EBUSY' }); } };
+  const server = createControlServer({ store, vault: {}, allowUnauthenticated: true });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const result = await jsonRequest(`http://127.0.0.1:${server.address().port}/v1/control/logs`, { method: 'DELETE' });
+  assert.equal(result.response.status, 503);
+  assert.deepEqual(result.body, { error: 'storage_busy' });
+  assert.doesNotMatch(JSON.stringify(result.body), /private absolute path|cxrg-control-clear-failure/);
+  await fs.rm(dir, { recursive: true, force: true });
+});
+
+test('upstream test classifies an empty system DNS answer as a DNS failure', async t => {
+  const { base, store } = await controlFixture(t, 'cxrg-control-empty-dns-', { dnsLookup: async () => [] });
+  await store.update(config => ({ ...config, upstreams: [{ id: 'empty-dns', name: 'Empty DNS', baseUrl: 'https://api.example/v1', protocol: 'Chat', approvedAddresses: [], enabled: true, models: [] }] }));
+  const result = await jsonRequest(`${base}/v1/control/upstreams/empty-dns/test`, { method: 'POST' });
+  assert.equal(result.response.status, 502);
+  assert.deepEqual(result.body, { ok: false, error: 'dns' });
+  assert.equal((await store.read()).upstreams[0].lastCheck.errorCode, 'dns');
+});
+
+test('upstream test separates DNS, socket, timeout, and TLS failures', async t => {
+  const address = '1.1.1.1';
+  let dnsError;
+  let socketError = 'ECONNRESET';
+  const { base, store } = await controlFixture(t, 'cxrg-control-network-errors-', {
+    dnsLookup: async () => { if (dnsError) throw Object.assign(new Error('private DNS detail'), { code: dnsError }); return [{ address, family: 4 }]; },
+  });
+  await store.update(config => ({ ...config, upstreams: [{ id: 'network-errors', name: 'Network errors', baseUrl: 'http://api.example/v1', protocol: 'Chat', approvedAddresses: [address], enabled: true, models: [] }] }));
+  const { EventEmitter } = await import('node:events');
+  t.mock.method(http, 'request', options => {
+    assert.equal(options.hostname, address);
+    const request = new EventEmitter();
+    request.end = () => process.nextTick(() => request.emit('error', Object.assign(new Error('private socket detail'), { code: socketError })));
+    request.destroy = () => {};
+    return request;
+  });
+  for (const [lookupCode, transportCode, expected] of [
+    ['EAI_AGAIN', 'ECONNRESET', 'dns'],
+    [undefined, 'ECONNRESET', 'connection'],
+    [undefined, 'ETIMEDOUT', 'timeout'],
+    [undefined, 'CERT_HAS_EXPIRED', 'tls'],
+  ]) {
+    dnsError = lookupCode;
+    socketError = transportCode;
+    const result = await jsonRequest(`${base}/v1/control/upstreams/network-errors/test`, { method: 'POST' });
+    assert.equal(result.response.status, 502);
+    assert.equal(result.body.error, expected);
+    assert.doesNotMatch(JSON.stringify(result.body), /private DNS detail|private socket detail/);
+  }
+});
+
+test('control state reports the system-following network policy for older or unknown stored values', async t => {
+  const { base, store } = await controlFixture(t, 'cxrg-control-network-policy-');
+  await store.update(config => ({ ...config, settings: { ...config.settings, networkPolicy: 'unsupported-proxy-mode' } }));
+  const state = await jsonRequest(`${base}/v1/control/state`);
+  assert.equal(state.body.settings.networkPolicy, 'system');
+});
+
+test('upstream candidate retries consume one shared timeout budget', async t => {
+  const addresses = ['1.1.1.1', '9.9.9.9'];
+  const totalBudgetMs = 300;
+  const { base, store } = await controlFixture(t, 'cxrg-control-shared-timeout-', {
+    upstreamTestTimeoutMs: totalBudgetMs,
+    dnsLookup: async () => addresses.map(address => ({ address, family: 4 })),
+  });
+  await store.update(config => ({ ...config, upstreams: [{ id: 'shared-timeout', name: 'Shared timeout', baseUrl: 'http://api.example/v1', protocol: 'Chat', approvedAddresses: addresses, enabled: true, models: [] }] }));
+  const upstream = http.createServer((_req, res) => res.end(JSON.stringify({ data: [{ id: 'fixture-model' }] })));
+  await new Promise(resolve => upstream.listen(0, '127.0.0.1', resolve));
+  t.after(() => upstream.close());
+  const originalRequest = http.request;
+  const { EventEmitter } = await import('node:events');
+  let nextTimeout = Infinity;
+  t.mock.method(http, 'request', (options, callback) => {
+    if (options.hostname === addresses[0]) {
+      const request = new EventEmitter();
+      request.end = () => setTimeout(() => request.emit('error', Object.assign(new Error('first route failed'), { code: 'ECONNREFUSED' })), 60);
+      request.destroy = () => {};
+      return request;
+    }
+    assert.equal(options.hostname, addresses[1]);
+    nextTimeout = options.timeout;
+    return originalRequest({ ...options, hostname: '127.0.0.1', port: upstream.address().port }, callback);
+  });
+  const result = await jsonRequest(`${base}/v1/control/upstreams/shared-timeout/test`, { method: 'POST' });
+  assert.equal(result.response.status, 200);
+  assert.deepEqual(result.body.models, ['fixture-model']);
+  assert.ok(nextTimeout > 0 && nextTimeout < totalBudgetMs - 40, `expected remaining budget, got ${nextTimeout}`);
+});
+
+test('Desktop discovery follows a system proxy decision and never falls back after a proxy error', async t => {
+  const direct = http.createServer((_req, res) => { directHits++; res.end('{"data":[{"id":"direct-model"}]}'); });
+  let directHits = 0;
+  await new Promise(resolve => direct.listen(0, '127.0.0.1', resolve));
+  t.after(() => direct.close());
+  const upstreamUrl = 'http://127.0.0.1:' + direct.address().port;
+  let mode = 'proxy', requested = 0;
+  const { base, store } = await controlFixture(t, 'cxrg-system-discovery-', {
+    systemNetworkTransport: {
+      async resolveRoute(url) {
+        assert.equal(url, upstreamUrl + '/v1/models');
+        if (mode === 'resolve-failure') throw Object.assign(new Error('private proxy detail'), { code: 'system_proxy_resolution_failed' });
+        return { type: mode === 'direct' ? 'direct' : 'proxy' };
+      },
+      async request(url, { method }) {
+        assert.equal(url, upstreamUrl + '/v1/models');
+        assert.equal(method, 'GET');
+        requested++;
+        if (mode === 'failure') throw Object.assign(new Error('private proxy detail'), { code: 'proxy_connection_failed' });
+        return Response.json({ data: [{ id: 'proxy-model' }] });
+      },
+    },
+  });
+  await store.update(config => ({ ...config, upstreams: [{ id: 'system', baseUrl: upstreamUrl, protocol: 'Chat', trustedPrivateNetwork: true, approvedAddresses: ['127.0.0.1'] }] }));
+  const check = () => jsonRequest(base + '/v1/control/upstreams/system/test', { method: 'POST' });
+  assert.deepEqual((await check()).body.models, ['proxy-model']);
+  mode = 'failure';
+  assert.deepEqual((await check()).body, { ok: false, error: 'proxy_connection_failed' });
+  mode = 'resolve-failure';
+  assert.deepEqual((await check()).body, { ok: false, error: 'system_proxy_resolution_failed' });
+  assert.equal((await store.read()).upstreams[0].lastCheck.errorCode, 'system_proxy_resolution_failed');
+  assert.equal(requested, 2);
+  assert.equal(directHits, 0);
+  mode = 'direct';
+  assert.deepEqual((await check()).body.models, ['direct-model']);
+  assert.equal(directHits, 1);
+});
+
+test('bounds destination DNS and credential lookup within one model discovery deadline', async t => {
+  for (const stalledStage of ['dns', 'credential']) {
+    const upstream = http.createServer((_req, res) => {
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ data: [{ id: 'deadline-model' }] }));
+    });
+    await new Promise(resolve => upstream.listen(0, '127.0.0.1', resolve));
+    t.after(() => upstream.close());
+    const port = upstream.address().port;
+    const { base, store, vault } = await controlFixture(t, 'cxrg-total-deadline-' + stalledStage + '-', {
+      upstreamTestTimeoutMs: 50,
+      dnsLookup: async () => {
+        if (stalledStage === 'dns') await new Promise(resolve => setTimeout(resolve, 1000));
+        return [{ address: '127.0.0.1', family: 4 }];
+      },
+    });
+    if (stalledStage === 'credential') vault.get = async () => new Promise(resolve => setTimeout(() => resolve('test-secret'), 1000));
+    await store.update(config => ({ ...config, upstreams: [{
+      id: 'deadline', baseUrl: 'http://127.0.0.1:' + port, protocol: 'Chat',
+      trustedPrivateNetwork: true, approvedAddresses: ['127.0.0.1'],
+      ...(stalledStage === 'credential' ? { credentialRef: 'slow-secret' } : {}),
+      enabled: true, models: [],
+    }] }));
+    const started = performance.now();
+    const result = await jsonRequest(base + '/v1/control/upstreams/deadline/test', { method: 'POST' });
+    assert.equal(result.response.status, 502);
+    assert.deepEqual(result.body, { ok: false, error: 'timeout' });
+    assert.ok(performance.now() - started < 700, stalledStage + ' exceeded the single upstream test budget');
+  }
+});

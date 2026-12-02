@@ -47,7 +47,7 @@ export function CodexTabs({
         >
           {tab.label}
           {activeMode === tab.id && (
-            <span className="codex-active-badge">生效中</span>
+            <span className="codex-active-badge">配置中选用</span>
           )}
         </button>
       ))}

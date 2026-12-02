@@ -6,8 +6,10 @@ export type Upstream = {
   name: string;
   baseUrl: string;
   credentialLabel: string;
-  status: "未连接" | "待测试" | "已连接";
+  status: "未连接" | "待测试" | "已连接" | "连接失败";
   models: string[];
+  lastCheckedAt?: string;
+  lastCheck?: { status: "success" | "failed"; attemptedAt: string; errorCode?: string; upstreamStatus?: number };
 };
 
 export type UpstreamUpdateInput = Pick<Upstream, "name" | "baseUrl"> & { apiKey?: string };

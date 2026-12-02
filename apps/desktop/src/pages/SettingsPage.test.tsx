@@ -23,7 +23,7 @@ describe("SettingsPage", () => {
   });
   it("shows the current product version", async () => {
     render(<SettingsPage />);
-    expect(await screen.findByText("版本 1.1.15")).toBeVisible();
+    expect(await screen.findByText("版本 1.1.16")).toBeVisible();
   });
 
   it("shows the unconfigured GitHub token state without disabling the update control", async () => {
@@ -143,7 +143,7 @@ describe("SettingsPage", () => {
   });
   it("shows the installed product version in the desktop application section", async () => {
     render(<SettingsPage />);
-    expect(await screen.findByText("版本 1.1.15")).toBeVisible();
+    expect(await screen.findByText("版本 1.1.16")).toBeVisible();
     expect(screen.getByRole("heading", { name: "桌面应用" })).toBeVisible();
   });
   it("shows the GitHub release link when an update is available", async () => {
@@ -225,4 +225,18 @@ describe("SettingsPage", () => {
       Object.assign(defaultWorkspaceClient, original);
     }
   });
+});
+
+it("explains that Gateway network requests follow the operating system by default", async () => {
+  const original = { ...defaultWorkspaceClient };
+  const snapshot = await original.getWorkspace();
+  Object.assign(defaultWorkspaceClient, { getWorkspace: async () => ({ ...snapshot, meta: { source: "runtime", live: true }, settings: snapshot.settings.map(setting => setting.label === "网络请求策略" ? { ...setting, value: "跟随本机网络（默认）", available: true } : setting) }) });
+  try {
+    render(<SettingsPage />);
+    expect(await screen.findByLabelText("网络请求策略")).toHaveValue("跟随本机网络（默认）");
+    expect(screen.getByText(/跟随系统代理（含 PAC）/)).toHaveTextContent("Gateway 不会改动这些系统设置");
+  } finally {
+    for (const key of Object.keys(defaultWorkspaceClient)) if (!(key in original)) delete (defaultWorkspaceClient as any)[key];
+    Object.assign(defaultWorkspaceClient, original);
+  }
 });

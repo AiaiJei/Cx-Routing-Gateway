@@ -1,0 +1,87 @@
+{
+  "task_id": "CXRG-NETWORK-POLICY-20261129",
+  "captured_at": "2026-11-29 Asia/Shanghai",
+  "baseline": {
+    "runtime_command": "node --test tests/runtime/destination-policy.test.mjs tests/runtime/control-server.test.mjs tests/runtime/config-store.test.mjs tests/runtime/upstream-test-ipc.test.mjs",
+    "runtime": "PASS 47/47",
+    "desktop_command": "npm test -- src/pages/UpstreamsPage.test.tsx src/pages/LogsPage.test.tsx src/pages/SettingsPage.test.tsx src/components/CodexStatusPanel.test.tsx src/data/workspace-client.test.ts",
+    "desktop": "PASS 100/100"
+  },
+  "focused_verification": {
+    "runtime": "PASS 91/91 at the final focused phase; local simulated DNS/TCP/TLS/HTTP cases only",
+    "desktop": "PASS 81/81 including upstream, Codex snapshot, Settings and workspace mapping"
+  },
+  "final_verification": {
+    "runtime_command": "npm test",
+    "runtime": "PASS 562/562",
+    "desktop_command": "npm test (apps/desktop)",
+    "desktop": "PASS 370/370 across 41 files",
+    "build_command": "npm run build (apps/desktop)",
+    "build": "PASS TypeScript project build and Vite production bundle",
+    "package_command": "electron-builder --dir --win --x64 (isolated .tmp output)",
+    "package": "PASS Windows unpacked app built from final revision in isolated .tmp output.",
+    "packaged_smoke": "PASS fresh isolated user profile started both Gateway and Local Control loopback health endpoints.",
+    "electron_proxy_smoke": "PASS isolated Electron 45.3.4 session: local PAC proxy discovery, proxied Chat request, actual top-level DIRECT model discovery on loopback, PAC-authorized DIRECT fallback, redirect rejection and proxy-unavailable classification.",
+    "whitespace": "PASS git -c core.whitespace=cr-at-eol diff --check",
+    "coverage_note": "Direct-IP pinning, proxy route/no hidden direct retry, PAC-authorized DIRECT fallback, transport-only proxy TCP/TLS health check, 15-second separate PAC lookup cap, bounded DNS/credential/request budgets, cancellation and streamed response handling."
+  },
+  "browser_smoke": {
+    "server": "isolated Vite development server; HTTP 200",
+    "viewports": [
+      "1280x720",
+      "390x844"
+    ],
+    "routes": [
+      "#/settings",
+      "#/upstreams"
+    ],
+    "observed": [
+      "Settings shows the read-only example network policy row at narrow and wide sizes.",
+      "Upstreams page retains a scrollable table region at narrow size; page content remains readable."
+    ],
+    "limitations": "Browser preview is fixture-only, not a live Desktop runtime; no production Desktop process or user data was opened."
+  },
+  "security_and_scope": {
+    "real_provider_or_model_requests": 0,
+    "real_request_log_clears": 0,
+    "live_codex_config_read_or_write": "NOT_RUN during implementation tests",
+    "host_proxy_dns_routes_mutated": false,
+    "credentials_or_provider_response_bodies_recorded": false,
+    "exact_owner_reported_502_or_500_reproduced": "NOT_RUN; exact original 502 and 500 causes remain unknown.",
+    "npm_ci_note": "Installed from the existing lockfile in the task worktree only; npm reported 6 moderate dependency advisories. No dependencies or lockfile were changed.",
+    "explicit_windows_proxy": "SUPPORTED in the Desktop runtime through Electron system mode and PAC/WPAD; Owner-specific proxy config was not read or changed."
+  },
+  "review": {
+    "implementation_self_review": "PASS; inspected packaged runtime module paths, destination policy, proxy routing/failure boundaries, deadlines, cancellation, response streaming and Codex snapshot labels.",
+    "independent_review": "PASS; fresh read-only revision 9 branch review found no actionable remaining defects. Earlier findings on request-body cancellation, DNS deadlines, direct-route smoke and PAC timeout cap were addressed and re-reviewed.",
+    "Devin_Review": "GitHub check reported success but stated its review was skipped because trial credits were exhausted; not counted as the final independent review."
+  },
+  "owner_acceptance": "PENDING_PR_REVIEW",
+  "integration": {
+    "branch": "codex/network-policy-20261129",
+    "base": "master@c7d1e73933891b1cc84af2cd9af25e74a394524d",
+    "pull_request": {
+      "number": 31,
+      "url": "https://github.com/AiaiJei/Cx-Routing-Gateway/pull/31",
+      "state": "OPEN",
+      "mergeable": "NOT_RECHECKED_AFTER_REVISION_9"
+    },
+    "merged": false,
+    "released": false
+  },
+  "proxy_pac_runtime": {
+    "provider_calls": 0,
+    "real_windows_proxy_settings_read_or_modified": false,
+    "host_dns_routes_tun_modified": false,
+    "method": "Electron 45.3.4 isolated session configured with a loopback PAC server and loopback HTTP proxy; packaged app smoke used a fresh temporary profile and only loopback health requests.",
+    "limitation": "The Owner computer system proxy/PAC configuration and the originally reported provider were not read or exercised. The packaged Windows app was boot-smoked; live provider behavior remains unverified."
+  },
+  "external_research": {
+    "status": "PASS",
+    "source": "https://www.electronjs.org/docs/latest/api/net",
+    "reference": "Electron net API documents automatic system proxy, WPAD/PAC, HTTPS tunneling and proxy authentication.",
+    "compatibility": "Installed Electron 45.3.4; checked Session.setProxy/resolveProxy and ClientRequest request/redirect/login declarations.",
+    "adopted": "Dedicated in-memory Session uses system mode; Electron net handles proxy routes. PAC decision and routed traffic were tested with loopback only.",
+    "limitation": "Owner-specific Windows system proxy settings were not read or modified."
+  }
+}

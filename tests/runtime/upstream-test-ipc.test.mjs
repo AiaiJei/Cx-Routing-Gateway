@@ -52,3 +52,12 @@ test('upstream test failures do not expose arbitrary Local Control response text
     return true;
   });
 });
+
+test('upstream test distinguishes provider HTTP status from the Gateway 502 envelope', async () => {
+  const { handler } = setup({ response: { ok: false, status: 502, json: async () => ({ ok: false, error: 'upstream_http_error', upstreamStatus: 401 }) } });
+  await assert.rejects(handler({ senderFrame: {} }, 'up-1'), error => {
+    assert.match(error.message, /上游.*HTTP 401/);
+    assert.doesNotMatch(error.message, /凭证内容|Bearer|private provider/);
+    return true;
+  });
+});

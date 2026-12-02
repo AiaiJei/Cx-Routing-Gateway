@@ -123,7 +123,7 @@ export function SettingsPage() {
       <h2 id="gateway-settings-title" className="section-title">Gateway 设置</h2>
       <div className="settings-list">
         {data.settings.map((setting) => <div className={`setting-row${data.meta.live && setting.label === "日志保留条数" ? " setting-row-editable" : ""}`} key={setting.label}>
-          <div><label className="field-label" htmlFor={`setting-${setting.label}`}>{setting.label}</label><p className="helper-text">{data.meta.live && setting.label === "日志保留条数" ? "保留范围：1 到 100000 条。" : data.meta.live ? "当前本机配置，仅供查看" : "示例配置，当前不可更改"}</p></div>
+          <div><label className="field-label" htmlFor={`setting-${setting.label}`}>{setting.label}</label><p className="helper-text">{data.meta.live && setting.label === "日志保留条数" ? "保留范围：1 到 100000 条。" : data.meta.live && setting.label === "网络请求策略" ? "跟随系统代理（含 PAC）、DNS 和当前路由（含 VPN/TUN）。Gateway 不会改动这些系统设置。" : data.meta.live ? "当前本机配置，仅供查看" : "示例配置，当前不可更改"}</p></div>
           {data.meta.live && setting.label === "日志保留条数" ? <><TextField id={`setting-${setting.label}`} type="number" min="1" max="100000" value={retention} onChange={(event) => setRetention(event.target.value)} /><Button variant="secondary" size="small" onClick={() => void saveRetention()}>保存日志保留</Button></> : <TextField id={`setting-${setting.label}`} value={setting.value} disabled readOnly />}
         </div>)}
       </div>

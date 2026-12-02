@@ -183,7 +183,7 @@ function createCodexConfigService({
       baseUrl: safeGatewayUrl(resolved.baseUrl),
     };
   }
-  async function statusOf(snapshot, recovery = () => store.recovery(snapshot), catalogResult) {
+  async function statusOf(snapshot, recovery = () => store.recovery(snapshot), catalogResult, configReadAt = new Date().toISOString()) {
     const config = configFrom(snapshot);
     const managed = provider(config);
     const routeStatus = await directProfiles.describe(snapshot);
@@ -204,6 +204,7 @@ function createCodexConfigService({
     const direct = mode === "direct";
     return {
       configPath: store.configPath,
+      configReadAt,
       configScope: "user",
       exists: snapshot.exists,
       revision: snapshot.revision,
